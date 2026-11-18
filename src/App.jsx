@@ -152,6 +152,8 @@ const MyStudentsPage = lazy(() => import('./pages/MyStudentsPage.jsx'));
 const StudentDetailPage = lazy(() => import('./pages/StudentDetailPage.jsx'));
 const ClaimPage = lazy(() => import('./pages/ClaimPage.jsx'));
 const MyOlympiadsPage = lazy(() => import('./pages/MyOlympiadsPage.jsx'));
+const MyPracticePage = lazy(() => import('./pages/MyPracticePage.jsx'));
+const PracticeLeaderboardPage = lazy(() => import('./pages/PracticeLeaderboardPage.jsx'));
 const MyOlympiadRegistrationPage = lazy(() => import('./pages/MyOlympiadRegistrationPage.jsx'));
 const CheckoutPage = lazy(() => import('./pages/CheckoutPage.jsx'));
 const MyPurchasesPage = lazy(() => import('./pages/MyPurchasesPage.jsx'));
@@ -207,6 +209,7 @@ function App() {
           <Route path="/olympiads/sheet-guide" element={<OlympiadSheetGuidePage />} />
           <Route path="/olympiads/:slug" element={<OlympiadDetailPage />} />
           <Route path="/olympiads/:slug/roster" element={<OlympiadRosterPage />} />
+          <Route path="/olympiads/:slug/practice/leaderboard" element={<PracticeLeaderboardPage />} />
           <Route path="/posters" element={<ClassroomPostersPage />} />
         </Route>
 
@@ -232,6 +235,7 @@ function App() {
           <Route path="my-students" element={<MyStudentsPage />} />
           <Route path="my-students/:id" element={<StudentDetailPage />} />
           <Route path="my-olympiads" element={<MyOlympiadsPage />} />
+          <Route path="practice/:slug" element={<MyPracticePage />} />
           <Route path="my-olympiads/:id" element={<MyOlympiadRegistrationPage />} />
           <Route path="admin/olympiads" element={<AdminRoute><OlympiadsAdminListPage /></AdminRoute>} />
           <Route path="admin/olympiads/new" element={<AdminRoute><OlympiadFormPage /></AdminRoute>} />
