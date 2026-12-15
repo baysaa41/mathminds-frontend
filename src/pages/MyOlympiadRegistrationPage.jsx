@@ -7,6 +7,7 @@ import { Container, Card, Table, Button, Badge, Spinner, Alert, Form, Tabs, Tab 
 import RegistrationPayment from '../components/RegistrationPayment';
 import { MyDefenseTab, MyMaterialsTab, MyResultsTab, MyScoresTab } from '../components/olympiad/MyResultTabs';
 import useSiteGrades from '../hooks/useSiteGrades';
+import ElsewhereAccountsAlert from '../components/olympiad/ElsewhereAccountsAlert';
 import { getMeRegistration, updateMeRegistration, paymentRequestFor, transferUnderReview, fmtDate, fmtRange, REG_STATUS,
   apiErrorText, categoryFitsGrade, bestCategoryForGrade } from '../services/olympiadService';
 
@@ -29,7 +30,7 @@ function MyOlympiadRegistrationPage() {
   }, [id]);
   useEffect(() => { load(); }, [load]);
 
-  if (error) return <Container className="py-4"><Alert variant="danger">{error}</Alert></Container>;
+  if (error) return <Container className="py-4"><Alert variant="danger">{error}</Alert><ElsewhereAccountsAlert /></Container>;
   if (!reg) return <Container className="py-5 text-center"><Spinner animation="border" /></Container>;
   const o = reg.olympiad;
   const fee = Number(reg.fee || 0);

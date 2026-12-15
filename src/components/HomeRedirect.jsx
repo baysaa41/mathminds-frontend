@@ -10,9 +10,8 @@ import Feed from './Feed';
 function HomeRedirect() {
   const user = authService.getUser();
 
-  if (user?.is_staff) {
-    return <Navigate to="/admin" replace />;
-  }
+  // Admin (is_staff) хэрэглэгч ч бусадтай адил site_role-оороо чиглэнэ —
+  // админ самбар руу толгойн цэсний «Админ» холбоосоор орно.
   if (user?.site_role === 'TEACHER') {
     return <Navigate to="/teacher-dashboard" replace />;
   }

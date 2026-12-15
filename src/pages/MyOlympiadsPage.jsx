@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Container, Card, ListGroup, Badge, Spinner, Alert } from 'react-bootstrap';
 import { getMeRegistrations, fmtRange, REG_STATUS } from '../services/olympiadService';
+import ElsewhereAccountsAlert from '../components/olympiad/ElsewhereAccountsAlert';
 
 function MyOlympiadsPage() {
   const [groups, setGroups] = useState(null);
@@ -20,6 +21,7 @@ function MyOlympiadsPage() {
   return (
     <Container fluid className="py-4 px-md-4" style={{ maxWidth: 1400 }}>
       <h3 className="mb-3">Миний олимпиадууд</h3>
+      <ElsewhereAccountsAlert />
       {groups.every((g) => g.registrations.length === 0) && (
         <Alert variant="light" className="border">
           Одоогоор олимпиадын бүртгэл алга. Багш эсвэл эцэг эх таныг бүртгүүлсэн бол имэйлээр ирсэн link-ийг нээж

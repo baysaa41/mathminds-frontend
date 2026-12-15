@@ -456,6 +456,25 @@ function OlympiadDetailPage() {
           <span>{fee > 0 ? `Төлбөр: ${fee.toLocaleString()}₮` : 'Үнэгүй'}</span>
         </Card.Header>
         <Card.Body>
+          {fee > 0 && olympiad.discounts?.length > 0 && (
+            <Alert variant="success" className="small py-2">
+              <strong>Хөнгөлөлт</strong> (давхцахгүй, хамгийн бага үнийг тооцно):
+              <ul className="mb-0 mt-1">
+                {olympiad.discounts.map((d) => (
+                  <li key={`${d.kind}-${d.valid_until}`}>
+                    {d.label}{d.min_group ? ` (${d.min_group}+ сурагч)` : ''}: <strong>{Number(d.price).toLocaleString()}₮</strong>
+                    {' '}— {new Date(d.valid_until).toLocaleDateString('mn-MN')} хүртэл
+                  </li>
+                ))}
+              </ul>
+            </Alert>
+          )}
+          {olympiad.slug === 'mathminds-cup-2027' && (
+            <Alert variant="info" className="small py-2">
+              12/13 (Ням) 19:00-д <strong>үнэгүй нээлтийн сорил</strong> болно:{' '}
+              <a href="https://contest.mathminds.club/" target="_blank" rel="noopener noreferrer">contest.mathminds.club</a>
+            </Alert>
+          )}
           {/* Анх бүртгүүлж буй хүнд нээлттэй, бүртгэлтэй бол хураасан */}
           <RegistrationGuide key={myRegs.length ? 'has-regs' : 'no-regs'} olympiad={olympiad} defaultOpen={myRegs.length === 0} />
           {error && !(formShown && showDetails) && <Alert variant="danger">{error}</Alert>}
@@ -470,7 +489,9 @@ function OlympiadDetailPage() {
               {reg.status === 'PENDING' && fee > 0 && (
                 transferUnderReview(reg)
                   ? <Badge bg="info">Дансаар шилжүүлсэн — админ шалгаж байна ({reg.bank_transfer.reference})</Badge>
-                  : <Button size="sm" onClick={() => startPayment(reg)}>Бүртгэлийн хураамж төлж бүртгэл баталгаажуулах</Button>
+                  : <Button size="sm" onClick={() => startPayment(reg)}>
+                      Бүртгэлийн хураамж{Number(reg.fee) < fee ? ` (${Number(reg.fee).toLocaleString()}₮)` : ''} төлж бүртгэл баталгаажуулах
+                    </Button>
               )}
             </Alert>
           )}

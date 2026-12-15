@@ -141,6 +141,7 @@ const CartPage = lazy(() => import('./pages/CartPage.jsx'));
 const OlympiadsPage = lazy(() => import('./pages/OlympiadsPage.jsx'));
 const ClassroomPostersPage = lazy(() => import('./pages/ClassroomPostersPage.jsx'));
 const OlympiadDetailPage = lazy(() => import('./pages/OlympiadDetailPage.jsx'));
+const ContestLoginPage = lazy(() => import('./pages/ContestLoginPage.jsx'));
 const OlympiadRosterPage = lazy(() => import('./pages/OlympiadRosterPage.jsx'));
 const OlympiadSheetGuidePage = lazy(() => import('./pages/OlympiadSheetGuidePage.jsx'));
 const OlympiadsAdminListPage = lazy(() => import('./pages/OlympiadsAdminListPage.jsx'));
@@ -208,6 +209,7 @@ function App() {
           <Route path="/olympiads" element={<OlympiadsPage />} />
           <Route path="/olympiads/sheet-guide" element={<OlympiadSheetGuidePage />} />
           <Route path="/olympiads/:slug" element={<OlympiadDetailPage />} />
+          <Route path="/contest-login" element={<ContestLoginPage />} />
           <Route path="/olympiads/:slug/roster" element={<OlympiadRosterPage />} />
           <Route path="/olympiads/:slug/practice/leaderboard" element={<PracticeLeaderboardPage />} />
           <Route path="/posters" element={<ClassroomPostersPage />} />

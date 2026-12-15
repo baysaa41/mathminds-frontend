@@ -131,6 +131,9 @@ export const claimRegistrationAccess = async (token) =>
   (await apiClient.post(`${BASE}/access/claim/`, { token })).data;
 export const getMeRegistrations = async () =>
   (await apiClient.get(`${BASE}/me/registrations/`, { skipCache: true })).data;
+// Ижил имэйлтэй өөр account-д байгаа бүртгэлүүд: {accounts: [{login, students}]}
+export const getMeRegistrationsElsewhere = async () =>
+  (await apiClient.get(`${BASE}/me/registrations/elsewhere/`, { skipCache: true })).data;
 export const getMeRegistration = async (id) =>
   (await apiClient.get(`${BASE}/me/registrations/${id}/`, { skipCache: true })).data;
 // Бүртгэлийн хугацаанд зөвхөн анги, ангилалыг засна: {grade, olympiad_category}
@@ -313,7 +316,7 @@ export const fmtScore = (v) => (v === null || v === undefined ? '–' : String(v
 export const DEFENSE_STATUS = {
   SUBMITTED: ['primary', 'Илгээсэн'],
   IN_REVIEW: ['info', 'Хянагдаж буй'],
-  ACCEPTED: ['success', 'Хүлээн авсан'],
+  ACCEPTED: ['success', 'Оноо өөрчлөгдсөн'],
   REJECTED: ['danger', 'Татгалзсан'],
   WITHDRAWN: ['secondary', 'Цуцалсан'],
 };
@@ -394,6 +397,8 @@ export const getGradingDefenses = async (slug, status = 'open') =>
   (await apiClient.get(`${BASE}/${slug}/grading/defense-requests/`, { params: { status }, skipCache: true })).data;
 export const decideGradingDefense = async (slug, id, payload) =>
   (await apiClient.post(`${BASE}/${slug}/grading/defense-requests/${id}/decide/`, payload)).data;
+export const getGradingDefenseStats = async (slug) =>
+  (await apiClient.get(`${BASE}/${slug}/grading/defense-stats/`, { skipCache: true })).data;
 
 // Засалтын схем (marking scheme) — координаторт; сурагчид дүнтэй хамт нийтлэгдэнэ
 export const getGradingMaterials = async (slug) =>

@@ -40,6 +40,7 @@ function ProfileEditPage() {
     picture_url: '',
     grade: '',
     email: '',
+    marketing_opt_out: false,
   });
 
   const [grades, setGrades] = useState([]);
@@ -163,6 +164,7 @@ function ProfileEditPage() {
             picture_url: data.picture_url || '',
             grade: data.grade ?? '',
             email: data.email || '',
+            marketing_opt_out: !!data.marketing_opt_out,
           });
           setImagePreview(data.picture_url || null);
         })
@@ -181,6 +183,7 @@ function ProfileEditPage() {
         picture_url: user.picture_url || '',
         grade: user.grade ?? '',
         email: user.email || '',
+        marketing_opt_out: !!user.marketing_opt_out,
       });
       setImagePreview(user.picture_url || null);
     }
@@ -423,6 +426,7 @@ function ProfileEditPage() {
         picture_url: formData.picture_url,
         grade: formData.grade || null,
         email: formData.email,
+        marketing_opt_out: formData.marketing_opt_out,
       };
 
       const updatedUser = await apiService.updateUserProfile(
@@ -575,6 +579,17 @@ function ProfileEditPage() {
                 onChange={handleChange}
                 placeholder="example@email.com"
               />
+              <Form.Check
+                type="switch"
+                id="marketing_email"
+                className="mt-2"
+                label="Сургалт, олимпиадын зар мэдээг имэйлээр авах"
+                checked={!formData.marketing_opt_out}
+                onChange={(e) => setFormData(f => ({ ...f, marketing_opt_out: !e.target.checked }))}
+              />
+              <Form.Text muted>
+                Нууц үг сэргээх зэрэг бүртгэлийн имэйл энэ тохиргооноос үл хамааран ирнэ.
+              </Form.Text>
             </Form.Group>
 
             {/* Үндсэн үүрэг (site_role) */}

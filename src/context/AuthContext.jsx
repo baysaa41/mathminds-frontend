@@ -5,6 +5,7 @@ import React, { createContext, useState, useContext, useEffect } from 'react';
 // 2. authService-г импортлох
 import authService from '../services/authService';
 import apiCache from '../api/apiCache';
+import { endViewAs } from '../api/tokenStore';
 import { reportAuthAttribution } from '../utils/attribution';
 
 const AuthContext = createContext(null);
@@ -12,10 +13,10 @@ const AuthContext = createContext(null);
 export const AuthProvider = ({ children }) => {
   // 3. State-г эхлүүлэхдээ ЗӨВ түлхүүрүүдийг ашиглана ('access_token' ба 'user')
   const [user, setUser] = useState(() => {
-    const savedUser = localStorage.getItem('user'); // 'mathmindsUser' биш
-    return savedUser ? JSON.parse(savedUser) : null;
+    // tokenStore-оор уншина: «сурагчаар харах» tab-д sessionStorage-оос авна
+    return authService.getUser();
   });
-  const [token, setToken] = useState(() => localStorage.getItem('access_token')); // 'authToken' биш
+  const [token, setToken] = useState(() => authService.getToken());
 
   // Апп-г ачаалахад хэрэглэгч баталгаажсан эсэхийг шалгах state
   const [loading, setLoading] = useState(true);
@@ -80,6 +81,8 @@ export const AuthProvider = ({ children }) => {
 
     // И-мэйлээр нэвтрэх үед
     // localStorage-г ЗӨВ түлхүүрээр хадгалах
+    // Энэ tab-д «сурагчаар харах» горим байсан бол дуусгаад жинхэнэ нэвтрэлтээр бичнэ
+    endViewAs();
     localStorage.setItem('access_token', userToken);
     localStorage.setItem('user', JSON.stringify(userData));
 

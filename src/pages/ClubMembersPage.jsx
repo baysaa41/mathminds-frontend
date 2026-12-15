@@ -9,9 +9,11 @@ import Form from 'react-bootstrap/Form';
 import InputGroup from 'react-bootstrap/InputGroup';
 import Spinner from 'react-bootstrap/Spinner';
 import UserAvatar from '../components/UserAvatar';
-import { Users, Users2, X, Search, UserPlus, BarChart2, TrendingUp } from 'lucide-react';
+import { Users, Users2, X, Search, UserPlus, BarChart2, TrendingUp, Radar, Crown, GraduationCap, Eye } from 'lucide-react';
 import apiClient from '../api/axiosConfig';
 import { inviteTeacher, formatErrorMessage } from '../services/clubService';
+import authService from '../services/authService';
+import { openViewAs } from '../utils/openViewAs';
 
 const ClubMembersPage = () => {
   const {
@@ -24,6 +26,21 @@ const ClubMembersPage = () => {
     showToast,
   } = useOutletContext();
   const navigate = useNavigate();
+  // Радарын тайлан (/teacher-dashboard/students/:username) нь сайтын багш эсвэл staff-д л нээлттэй
+  const currentUser = authService.getUser();
+  const canSeeRadar = !!(currentUser?.is_staff || currentUser?.site_role === 'TEACHER');
+  // «Сурагчаар харах» (зөвхөн үзэх) — аль сурагчийнх ачааллаж байгаа
+  const [viewAsLoading, setViewAsLoading] = useState(null);
+  const handleViewAs = async (username) => {
+    setViewAsLoading(username);
+    try {
+      await openViewAs(club.id, username);
+    } catch (err) {
+      showToast?.(err.response?.data?.detail || 'Сурагчаар харах боломжгүй байна', 'danger');
+    } finally {
+      setViewAsLoading(null);
+    }
+  };
   // Teacher search state
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
@@ -136,6 +153,32 @@ const ClubMembersPage = () => {
                 onClick={() => navigate(`/clubs/${club.id}/report/${member.username}`)}
               >
                 📊
+              </Button>
+            )}
+            {isTeacherOrAdmin && !isTeacher && !isCreatorRole && (
+              <Button
+                variant="outline-secondary"
+                size="sm"
+                title="Сурагчаар харах (зөвхөн үзэх)"
+                aria-label="Сурагчаар харах"
+                disabled={viewAsLoading === member.username}
+                onClick={() => handleViewAs(member.username)}
+              >
+                {viewAsLoading === member.username
+                  ? <Spinner animation="border" size="sm" />
+                  : <Eye size={16} />}
+              </Button>
+            )}
+            {canSeeRadar && !isTeacher && !isCreatorRole && (
+              <Button
+                as={Link}
+                to={`/teacher-dashboard/students/${encodeURIComponent(member.username)}`}
+                variant="outline-primary"
+                size="sm"
+                title="Чадварын радар"
+                aria-label="Чадварын радар"
+              >
+                <Radar size={16} />
               </Button>
             )}
             {/* Удирдагч багшаас бусад гишүүдийг хасах боломжтой */}

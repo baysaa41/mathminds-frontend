@@ -493,7 +493,7 @@ function DefenseDecisionCard({ req, maxScore, onDecided }) {
                               onChange={(e) => setNewScore(e.target.value)} />
               </InputGroup>
               <Button size="sm" variant="success" disabled={busy || !response.trim() || String(newScore).trim() === ''}
-                      onClick={() => decide('ACCEPTED')}>Хүлээн авах</Button>
+                      onClick={() => decide('ACCEPTED')}>Оноо өөрчлөх</Button>
               <Button size="sm" variant="outline-danger" disabled={busy || !response.trim()}
                       onClick={() => decide('REJECTED')}>Татгалзах</Button>
               {req.status === 'SUBMITTED' && (
@@ -528,7 +528,7 @@ export function AdminDefensePanel({ slug, active, maxScore = 7 }) {
       <div className="d-flex gap-2 align-items-center mb-3">
         <Form.Select size="sm" style={{ maxWidth: 220 }} value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="open">Шийдээгүй</option>
-          <option value="ACCEPTED">Хүлээн авсан</option>
+          <option value="ACCEPTED">Оноо өөрчлөгдсөн</option>
           <option value="REJECTED">Татгалзсан</option>
           <option value="WITHDRAWN">Цуцалсан</option>
           <option value="">Бүгд</option>
