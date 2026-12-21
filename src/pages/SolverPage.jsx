@@ -68,7 +68,7 @@ function renderMarkdown(text) {
   t = t.replace(/\$[^$\n]+?\$/g,       save);
   t = t.replace(/\\\([\s\S]*?\\\)/g,   save);
   t = t.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-  t = t.replace(/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/g, '<em>$1</em>');
+  t = t.replace(/(^|[^*])\*([^*\n]+?)\*(?!\*)/g, '$1<em>$2</em>'); // lookbehind-гүй (iOS < 16.4)
   t = t.replace(/^### (.+)$/gm, '<h6 class="fw-bold mt-3 mb-1">$1</h6>');
   t = t.replace(/^## (.+)$/gm,  '<h5 class="fw-bold mt-3 mb-1">$1</h5>');
   t = t.replace(/^# (.+)$/gm,   '<h4 class="fw-bold mt-3 mb-2">$1</h4>');

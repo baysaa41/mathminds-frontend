@@ -24,6 +24,10 @@ import ViewAsBanner from './components/ViewAsBanner.jsx';
 
 // Sentry (A2): браузерын алдааг mathminds.sentry.io руу илгээнэ. DSN нь .env.production-д,
 // dev дээр хоосон тул идэвхгүй. Сурагчид насанд хүрээгүй тул PII/дэлгэц бичлэг (replay) илгээхгүй.
+// Хуучин chunk-ийн улмаас reload хийж буй үед (доорх vite:preloadError) Vite import()-ийг
+// undefined-ээр шийддэг тул React.lazy "reading 'default'"-оор унадаг — хуудас reload болж буй тул шуугиан.
+let reloadingForStaleChunk = false;
+
 if (import.meta.env.VITE_SENTRY_DSN) {
   Sentry.init({
     dsn: import.meta.env.VITE_SENTRY_DSN,
@@ -35,11 +39,17 @@ if (import.meta.env.VITE_SENTRY_DSN) {
     // at /login:524) манайх биш.
     allowUrls: [/\/assets\/[^/]+\.js/],
     beforeSend(event) {
+      if (reloadingForStaleChunk) return null;
       // better-react-mathjax (v2 ба v3 аль алинд) typeset-ийн promise шийдэгдэхээс өмнө
       // <MathJax> unmount болбол ref=null-ээр typesetClear дуудаж ингэж унадаг. Элемент
       // аль хэдийн DOM-оос алга тул хэрэглэгчид нөлөөгүй — шуугиан.
       const msg = event.exception?.values?.[0]?.value || '';
       if (/^Typesetting failed: Cannot read properties of null/.test(msg)) return null;
+      // @chatscope (дотор нь perfect-scrollbar) touch swipe-ийн инерцийн setInterval нь
+      // MessageList unmount (destroy → element=null) болсны дараа ч үргэлжилж scrollTop-оор унадаг
+      // (iOS-д чатыг гүйлгээд өөр хуудас руу шилжихэд). Хуудас аль хэдийн солигдсон — шуугиан.
+      const mech = event.exception?.values?.[0]?.mechanism?.type || '';
+      if (mech.endsWith('setInterval') && /scrollTop/.test(msg) && /null/.test(msg)) return null;
       return event;
     },
   });
@@ -53,6 +63,7 @@ window.addEventListener('vite:preloadError', (event) => {
   try { last = Number(sessionStorage.getItem('chunkReloadAt')) || 0; } catch { /* storage хаалттай */ }
   if (Date.now() - last < 10000) return; // аль хэдийн reload хийсэн → Sentry-д явуулна
   try { sessionStorage.setItem('chunkReloadAt', String(Date.now())); } catch { /* ignore */ }
+  reloadingForStaleChunk = true;
   event.preventDefault();
   window.location.reload();
 });
