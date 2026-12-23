@@ -152,6 +152,8 @@ const OlympiadProblemCoordinationPage = lazy(() => import('./pages/OlympiadProbl
 const MyStudentsPage = lazy(() => import('./pages/MyStudentsPage.jsx'));
 const StudentDetailPage = lazy(() => import('./pages/StudentDetailPage.jsx'));
 const ClaimPage = lazy(() => import('./pages/ClaimPage.jsx'));
+const ClassLoginPage = lazy(() => import('./pages/ClassLoginPage.jsx'));
+const ClassLoginEnterPage = lazy(() => import('./pages/ClassLoginEnterPage.jsx'));
 const MyOlympiadsPage = lazy(() => import('./pages/MyOlympiadsPage.jsx'));
 const MyPracticePage = lazy(() => import('./pages/MyPracticePage.jsx'));
 const PracticeLeaderboardPage = lazy(() => import('./pages/PracticeLeaderboardPage.jsx'));
@@ -177,6 +179,9 @@ function App() {
         <Route path="/board-logout" element={<BoardLogoutPage />} />
         {/* Олимпиадын имэйлийн link: /r#<token> */}
         <Route path="/r" element={<ClaimPage />} />
+        {/* Ангийн QR-аар нэвтрэх: нэрсийн жагсаалт, имэйлээр ирсэн линк */}
+        <Route path="/k/enter" element={<ClassLoginEnterPage />} />
+        <Route path="/k/:code" element={<ClassLoginPage />} />
 
         {/* Шинэ хэрэглэгчийн 3 алхамт танилцуулга */}
         <Route

@@ -25,7 +25,9 @@ export const AuthProvider = ({ children }) => {
     // OAuth callback дээр хуучин токеныг шалгахгүй. Хэрэв шалгавал 401 →
     // refresh → logout → '/login' руу шилжих cascade эхэлж, буцаж ирсэн
     // code болон PKCE мэдээлэл устаад нэвтрэлт нурдаг.
-    if (window.location.pathname === '/callback') {
+    // Ангийн QR (/k/…) мөн адил: хугацаа нь дууссан session-тэй утас нэрсийн жагсаалтын
+    // оронд /login руу шидэгдэх ёсгүй.
+    if (window.location.pathname === '/callback' || window.location.pathname.startsWith('/k/')) {
       setLoading(false);
       return;
     }
