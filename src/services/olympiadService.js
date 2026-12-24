@@ -99,6 +99,9 @@ export const REG_STATUS = {
 };
 
 export const getOlympiads = async () => (await apiClient.get(`${BASE}/`)).data;
+// Олимпиадын хуудасны таб: tab = 'active' | 'past' → {results, page, num_pages, count, counts: {active, past}}
+export const getOlympiadsTab = async (tab, page = 1) =>
+  (await apiClient.get(`${BASE}/`, { params: { tab, page } })).data;
 // skipCache: my_registration/төлбөрийн төлөв үйлдлийн дараа шууд шинэчлэгдэх ёстой
 export const getOlympiad = async (slug) => (await apiClient.get(`${BASE}/${slug}/`, { skipCache: true })).data;
 export const getRoster = async (slug) => (await apiClient.get(`${BASE}/${slug}/roster/`)).data;
@@ -362,6 +365,12 @@ export const importScoresCsv = async (slug, file, dryRun) =>
 export const publishResults = async (slug, publish, defenseWindowHours) =>
   (await apiClient.post(`${BASE}/${slug}/admin/publish-results/`,
     { publish, defense_window_hours: defenseWindowHours })).data;
+// Бодолт хамгаалах эцсийн хугацааг огноогоор (ISO) тавих; null — «нийтэлснээс хойш N цаг» горимд буцна
+export const setDefenseDeadline = async (slug, deadline) =>
+  (await apiClient.post(`${BASE}/${slug}/admin/defense-deadline/`, { deadline })).data;
+// Бүтэн жагсаалт: {manual?: bool, release?: bool} — гараар нээх горим, нээх/хаах
+export const setRankingRelease = async (slug, body) =>
+  (await apiClient.post(`${BASE}/${slug}/admin/ranking/`, body)).data;
 // Нэг бодлогын дээд оноо (тавьсан онооноос бага болгохгүй)
 export const setMaxScore = async (slug, maxScore) =>
   (await apiClient.post(`${BASE}/${slug}/admin/max-score/`, { max_score: maxScore })).data;

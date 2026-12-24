@@ -431,8 +431,10 @@ function OlympiadDetailPage() {
           <div>
             <span className="text-muted">Дүн:</span> {fmtDate(olympiad.results_published_at)}{' '}
             {olympiad.results_published ? 'гарсан' : 'гарна'}
-            {olympiad.defense_window_hours
-              ? ` · гарснаас хойш ${olympiad.defense_window_hours} цаг бодолт хамгаалах хүсэлт гаргана` : ''}
+            {olympiad.defense_deadline_at
+              ? ` · бодолт хамгаалах хүсэлтийг ${fmtDate(olympiad.defense_deadline_at)} хүртэл гаргана`
+              : olympiad.defense_window_hours
+                ? ` · гарснаас хойш ${olympiad.defense_window_hours} цаг бодолт хамгаалах хүсэлт гаргана` : ''}
           </div>
         )}
         {olympiad.schedule.map((it) => (

@@ -7,11 +7,18 @@ import ResultsTable from './ResultsTable';
 import {
   apiErrorText, createAdminMaterial, decideDefenseRequest, DEFENSE_STATUS, deleteAdminMaterial, fmtDate, fmtScore,
   getAdminDefenseRequests, getAdminMaterials, getAdminResults, getAdminScores, importScoresCsv, publishResults,
-  saveAdminScores, setMaxScore, updateAdminMaterial,
+  saveAdminScores, setDefenseDeadline, setMaxScore, setRankingRelease, updateAdminMaterial,
 } from '../../services/olympiadService';
 
 const Loading = () => <div className="py-4 text-center"><Spinner animation="border" size="sm" /></div>;
 const cellKey = (regId, n) => `${regId}:${n}`;
+// ISO → <input type="datetime-local"> утга (орон нутгийн цаг); хоосон бол ''
+const deadlineInputValue = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
 // Шалгах: хоосон эсвэл 0..max, таслал/цэг бутархай
 const validScore = (v, max) => {
   const t = String(v).trim().replace(',', '.');
@@ -31,11 +38,13 @@ export function AdminScoresPanel({ slug, active }) {
   const [error, setError] = useState(null);
   const [csv, setCsv] = useState({ file: null, result: null });
   const [hours, setHours] = useState('');
+  const [deadlineInput, setDeadlineInput] = useState('');  // огноогоор тавих эцсийн хугацаа (хоосон — «N цаг»)
   const [maxInput, setMaxInput] = useState('');
 
   const load = useCallback(() => getAdminScores(slug).then((g) => {
     setGrid(g);
     setHours(String(g.defense_window_hours));
+    setDeadlineInput(deadlineInputValue(g.defense_deadline_at));
     setMaxInput(String(g.max_score));
   }).catch(() => setError('Оноо ачаалахад алдаа гарлаа')), [slug]);
   useEffect(() => { if (active && !grid) load(); }, [active, grid, load]);
@@ -105,6 +114,26 @@ export function AdminScoresPanel({ slug, active }) {
     } finally { setBusy(false); }
   };
 
+  const saveDeadline = async (clear) => {
+    setBusy(true); setError(null); setMsg(null);
+    try {
+      const g = await setDefenseDeadline(slug, clear || !deadlineInput ? null : new Date(deadlineInput).toISOString());
+      setGrid(g);
+      setDeadlineInput(deadlineInputValue(g.defense_deadline_at));
+      setMsg(g.defense_deadline_at ? `Бодолт хамгаалах эцсийн хугацаа: ${fmtDate(g.defense_deadline_at)}.`
+        : `Эцсийн хугацааг нийтэлснээс хойш ${g.defense_window_hours} цагаар тоолно.`);
+    } catch (err) {
+      setError(apiErrorText(err.response?.data, 'Хадгалахад алдаа гарлаа'));
+    } finally { setBusy(false); }
+  };
+
+  const ranking = async (body, okMsg) => {
+    setBusy(true); setError(null); setMsg(null);
+    try { setGrid(await setRankingRelease(slug, body)); setMsg(okMsg); }
+    catch (err) { setError(apiErrorText(err.response?.data, 'Алдаа гарлаа')); }
+    finally { setBusy(false); }
+  };
+
   const togglePublish = async () => {
     setBusy(true); setError(null); setMsg(null);
     try {
@@ -144,13 +173,32 @@ export function AdminScoresPanel({ slug, active }) {
                 </p>
               ) : (
                 <p className="small text-muted mb-2">
-                  Нийтэлсний дараа сурагчид оноо, байраа харж, заасан хугацаанд бодолт хамгаалах хүсэлт гаргана.
+                  Нийтэлсний дараа сурагчид зөвхөн өөрийн оноог харж, заасан хугацаанд бодолт хамгаалах хүсэлт гаргана. Хугацаа дуусч, бүх хүсэлт шийдэгдсэний дараа бүтэн жагсаалт, байр нээгдэнэ.
                 </p>
               )}
+              <div className="d-flex gap-2 flex-wrap align-items-center mb-2">
+                <InputGroup size="sm" style={{ maxWidth: 330 }}>
+                  <InputGroup.Text>Эцсийн хугацаа (огноо)</InputGroup.Text>
+                  <Form.Control type="datetime-local" value={deadlineInput} onChange={(e) => setDeadlineInput(e.target.value)} />
+                </InputGroup>
+                <Button size="sm" variant="outline-primary" onClick={() => saveDeadline(false)}
+                        disabled={busy || !deadlineInput || deadlineInput === deadlineInputValue(grid.defense_deadline_at)}>
+                  Хадгалах
+                </Button>
+                {grid.defense_deadline_at && (
+                  <Button size="sm" variant="link" className="px-1" onClick={() => saveDeadline(true)} disabled={busy}>
+                    Огноог арилгах
+                  </Button>
+                )}
+              </div>
+              <div className="small text-muted mb-2">
+                Огноо тавибал «цаг»-ийг орлоно. Дүнг дахин нийтлэхгүйгээр сунгаж, богиносгож болно.
+              </div>
               <div className="d-flex gap-2 flex-wrap align-items-center">
                 <InputGroup size="sm" style={{ maxWidth: 230 }}>
                   <InputGroup.Text>Хамгаалах хугацаа</InputGroup.Text>
-                  <Form.Control type="number" min={0} max={720} value={hours} onChange={(e) => setHours(e.target.value)} />
+                  <Form.Control type="number" min={0} max={720} value={hours} onChange={(e) => setHours(e.target.value)}
+                                disabled={Boolean(grid.defense_deadline_at)} />
                   <InputGroup.Text>цаг</InputGroup.Text>
                 </InputGroup>
                 <Button size="sm" variant={published ? 'outline-danger' : 'success'} onClick={togglePublish}
@@ -159,6 +207,39 @@ export function AdminScoresPanel({ slug, active }) {
                 </Button>
               </div>
               {dirty > 0 && <div className="small text-warning mt-1">Эхлээд өөрчлөлтөө хадгална уу.</div>}
+              <hr />
+              <Form.Check type="switch" id="ranking-manual" className="small"
+                          label="Бүтэн жагсаалт, байрыг гараар нээх (жишээ нь танхимын хамгаалалтын дараа)"
+                          checked={Boolean(grid.ranking_manual)} disabled={busy}
+                          onChange={(e) => ranking({ manual: e.target.checked }, e.target.checked
+                            ? 'Жагсаалт зөвхөн «Жагсаалт нээх» дарахад нээгдэнэ.'
+                            : 'Жагсаалт хамгаалалт дуусмагц автоматаар нээгдэнэ.')} />
+              <div className="small mt-1">
+                Одоогийн шат: <Badge bg={{ GRADING: 'secondary', DEFENSE: 'warning', FINAL: 'success' }[grid.results_phase]}
+                                    text={grid.results_phase === 'DEFENSE' ? 'dark' : undefined}>
+                  {{ GRADING: 'Засалт', DEFENSE: 'Бодлого хамгаалалт', FINAL: 'Дүн нийтлэсэн' }[grid.results_phase]}
+                </Badge>
+                {grid.pending_defense > 0 && <span className="text-warning ms-2">Шийдээгүй хүсэлт: {grid.pending_defense}</span>}
+              </div>
+              {grid.ranking_manual && published && (
+                <div className="d-flex gap-2 align-items-center mt-2">
+                  {grid.ranking_released_at ? (
+                    <>
+                      <span className="small">Жагсаалт {fmtDate(grid.ranking_released_at)}-д нээгдсэн.</span>
+                      <Button size="sm" variant="outline-danger" disabled={busy}
+                              onClick={() => ranking({ release: false }, 'Жагсаалтыг хаалаа.')}>Жагсаалт хаах</Button>
+                    </>
+                  ) : (
+                    <Button size="sm" variant="success" disabled={busy}
+                            onClick={() => ranking({ release: true }, 'Жагсаалт нээгдлээ — сурагчид байр, бүтэн дүнг харна.')}>
+                      Жагсаалт нээх
+                    </Button>
+                  )}
+                  {!grid.ranking_released_at && grid.defense_open && (
+                    <span className="small text-muted">Онлайн хамгаалалт {fmtDate(grid.defense_deadline)} хүртэл үргэлжилнэ.</span>
+                  )}
+                </div>
+              )}
             </Card.Body>
           </Card>
         </Col>

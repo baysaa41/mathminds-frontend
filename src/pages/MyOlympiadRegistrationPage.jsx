@@ -5,7 +5,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Container, Card, Table, Button, Badge, Spinner, Alert, Form, Tabs, Tab } from 'react-bootstrap';
 import RegistrationPayment from '../components/RegistrationPayment';
-import { MyDefenseTab, MyMaterialsTab, MyResultsTab, MyScoresTab } from '../components/olympiad/MyResultTabs';
+import { MyDefenseTab, MyMaterialsTab, MyResultsTab, MyScoresTab, ResultsPhaseSteps } from '../components/olympiad/MyResultTabs';
 import useSiteGrades from '../hooks/useSiteGrades';
 import ElsewhereAccountsAlert from '../components/olympiad/ElsewhereAccountsAlert';
 import { getMeRegistration, updateMeRegistration, paymentRequestFor, transferUnderReview, fmtDate, fmtRange, REG_STATUS,
@@ -75,6 +75,8 @@ function MyOlympiadRegistrationPage() {
       ) : <Link to="/my-olympiads" className="small">← Миний олимпиадууд</Link>}
       <h3 className="mt-2 mb-0">{o.title}</h3>
       <div className="text-muted mb-3">{reg.student_name}{reg.last_name_latin ? ` · ${reg.last_name_latin} ${reg.first_name_latin}` : ''}</div>
+
+      <ResultsPhaseSteps olympiad={o} />
 
       <Tabs activeKey={tab} onSelect={(k) => setSearchParams(k === 'info' ? {} : { tab: k })} className="mb-3">
         <Tab eventKey="info" title="Мэдээлэл">

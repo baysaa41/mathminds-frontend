@@ -20,6 +20,41 @@ const NotPublished = () => (
   </Alert>
 );
 
+// Дүнгийн 3 үе шат: засалт → бодлого хамгаалалт (зөвхөн өөрийн оноо) → дүн нийтлэсэн (бүтэн жагсаалт)
+const PHASES = [
+  { key: 'GRADING', title: 'Засалт', hint: 'Бодолтыг засаж байна. Оноо хараахан харагдахгүй.' },
+  { key: 'DEFENSE', title: 'Бодлого хамгаалалт', hint: 'Та зөвхөн өөрийн оноог харж, санал зөрвөл хамгаалах хүсэлт гаргана.' },
+  { key: 'FINAL', title: 'Дүн нийтлэсэн', hint: 'Эцсийн дүн, байр, бүтэн жагсаалт харагдана.' },
+];
+
+export function ResultsPhaseSteps({ olympiad }) {
+  const phase = olympiad?.results_phase;
+  if (!phase || new Date(olympiad.exam_start) > new Date()) return null;  // шалгалт болоогүй бол харуулахгүй
+  const cur = PHASES.findIndex((p) => p.key === phase);
+  return (
+    <Card body className="mb-3">
+      <div className="d-flex flex-wrap gap-2 align-items-center">
+        {PHASES.map((p, i) => (
+          <React.Fragment key={p.key}>
+            {i > 0 && <span className="text-muted">→</span>}
+            <Badge bg={i === cur ? 'primary' : i < cur ? 'success' : 'light'} text={i > cur ? 'dark' : undefined}
+                   className={`fw-normal px-2 py-1 ${i > cur ? 'border' : ''}`}>
+              {i < cur ? '✓ ' : ''}{i + 1}. {p.title}
+            </Badge>
+          </React.Fragment>
+        ))}
+      </div>
+      <div className="small text-muted mt-2">
+        {PHASES[cur].hint}
+        {phase === 'DEFENSE' && olympiad.defense_open && olympiad.defense_deadline
+          && ` Хүсэлт ${fmtDate(olympiad.defense_deadline)} хүртэл.`}
+        {phase === 'DEFENSE' && !olympiad.defense_open
+          && ' Онлайн хамгаалах хүсэлт хүлээн авах хугацаа дууссан. Эцсийн дүн нийтлэгдэхийг хүлээнэ үү.'}
+      </div>
+    </Card>
+  );
+}
+
 // Tab нээгдэх үед л ачаална (active=false үед хүсэлт явуулахгүй)
 function useTabData(active, fetcher) {
   const [data, setData] = useState(null);
@@ -51,9 +86,13 @@ export function MyScoresTab({ registrationId, active, onDefend }) {
         <Col xs={6} md={3}>
           <Card body className="text-center">
             <div className="small text-muted">Ангилал доторх байр</div>
-            <div className="fs-3 fw-semibold">
-              {data.rank ?? '–'}{data.rank_of ? <span className="fs-6 text-muted"> / {data.rank_of}</span> : null}
-            </div>
+            {data.ranking_published === false ? (
+              <div className="small text-muted mt-2">Бодлого хамгаалалт дууссаны дараа</div>
+            ) : (
+              <div className="fs-3 fw-semibold">
+                {data.rank ?? '–'}{data.rank_of ? <span className="fs-6 text-muted"> / {data.rank_of}</span> : null}
+              </div>
+            )}
           </Card>
         </Col>
       </Row>
@@ -89,7 +128,18 @@ export function MyResultsTab({ registrationId, active }) {
   const { data, error } = useTabData(active, fetcher);
   if (error) return <Alert variant="danger">{error}</Alert>;
   if (!data) return <Loading />;
-  if (!data.published) return <NotPublished />;
+  if (!data.published) {
+    if (data.scores_published) {
+      return (
+        <Alert variant="light" className="border">
+          <div className="fw-semibold mb-1">Бодлого хамгаалалт явагдаж байна</div>
+          <div className="small">Дүнгийн бүтэн жагсаалт бодлого хамгаалалт дууссаны дараа нийтлэгдэнэ. Одоогоор «Миний оноо» хэсэгт
+            зөвхөн өөрийн оноогоо харна.</div>
+        </Alert>
+      );
+    }
+    return <NotPublished />;
+  }
   return <ResultsTable categories={data.categories} problemCount={data.problem_count} highlightId={data.registration_id} />;
 }
 
