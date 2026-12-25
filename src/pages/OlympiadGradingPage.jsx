@@ -290,7 +290,7 @@ function DefensePanel({ slug, max, onChanged }) {
       <div className="d-flex gap-2 align-items-center mb-3">
         <Form.Select size="sm" style={{ maxWidth: 220 }} value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="open">Шийдэгдээгүй</option><option value="ACCEPTED">Оноо өөрчлөгдсөн</option>
-          <option value="REJECTED">Татгалзсан</option><option value="WITHDRAWN">Цуцалсан</option><option value="">Бүгд</option>
+          <option value="REJECTED">Татгалзсан</option><option value="WITHDRAWN">Цуцалсан</option><option value="hall">Танхимаар хамгаалах</option><option value="">Бүгд</option>
         </Form.Select>
         <span className="small text-muted">{list.length} хүсэлт</span>
       </div>
@@ -318,6 +318,12 @@ function DefensePanel({ slug, max, onChanged }) {
                 <Col lg={5}>
                   <div className="small text-muted">Сурагчийн тайлбар</div>
                   <p style={{ whiteSpace: 'pre-wrap' }}>{r.reason}</p>
+                  {r.hall_requested_at && (
+                    <Alert variant="info" className="py-1 small">
+                      <strong>Танхимаар хамгаалах</strong> ({fmtDate(r.hall_requested_at)}) · {r.hall_teacher}
+                      {r.hall_note && <div style={{ whiteSpace: 'pre-wrap' }}>{r.hall_note}</div>}
+                    </Alert>
+                  )}
                   {r.attachments?.length > 0 && (
                     <div className="d-flex gap-2 flex-wrap mb-2">
                       {r.attachments.map((url) => (

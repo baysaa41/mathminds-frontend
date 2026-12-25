@@ -338,6 +338,10 @@ export const createDefenseRequest = async (id, payload) =>
   (await apiClient.post(`${BASE}/me/registrations/${id}/defense-requests/`, toForm(payload), multipart)).data;
 export const withdrawDefenseRequest = async (requestId) =>
   (await apiClient.delete(`${BASE}/me/defense-requests/${requestId}/`)).data;
+export const requestHallDefense = async (requestId, payload) =>
+  (await apiClient.post(`${BASE}/me/defense-requests/${requestId}/hall/`, payload)).data;
+export const withdrawHallDefense = async (requestId) =>
+  (await apiClient.delete(`${BASE}/me/defense-requests/${requestId}/hall/`)).data;
 
 // Ноорог хуудсыг бодлого руу шилжүүлэх хүсэлт (оролцогч) + админы шийдвэр
 export const createSheetMoveRequest = async (registrationId, { image, problem_no, note }) =>
@@ -368,6 +372,8 @@ export const publishResults = async (slug, publish, defenseWindowHours) =>
 // Бодолт хамгаалах эцсийн хугацааг огноогоор (ISO) тавих; null — «нийтэлснээс хойш N цаг» горимд буцна
 export const setDefenseDeadline = async (slug, deadline) =>
   (await apiClient.post(`${BASE}/${slug}/admin/defense-deadline/`, { deadline })).data;
+export const setHallDefense = async (slug, payload) =>
+  (await apiClient.post(`${BASE}/${slug}/admin/hall-defense/`, payload)).data;
 // Бүтэн жагсаалт: {manual?: bool, release?: bool} — гараар нээх горим, нээх/хаах
 export const setRankingRelease = async (slug, body) =>
   (await apiClient.post(`${BASE}/${slug}/admin/ranking/`, body)).data;

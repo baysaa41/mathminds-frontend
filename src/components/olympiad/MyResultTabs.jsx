@@ -8,7 +8,8 @@ import ResultsTable from './ResultsTable';
 import { SheetPost, SheetViewer } from './SheetPosts';
 import {
   apiErrorText, createDefenseRequest, createSheetMoveRequest, DEFENSE_STATUS, fmtDate, fmtScore, getMeDefenseRequests,
-  getMeMaterials, getMeResults, getMeScores, timeUntil, withdrawDefenseRequest, withdrawSheetMoveRequest,
+  getMeMaterials, getMeResults, getMeScores, requestHallDefense, timeUntil, withdrawDefenseRequest, withdrawHallDefense,
+  withdrawSheetMoveRequest,
 } from '../../services/olympiadService';
 
 const Loading = () => <div className="py-4 text-center"><Spinner animation="border" size="sm" /></div>;
@@ -265,6 +266,68 @@ export function MyMaterialsTab({ registrationId, active, readOnly = false }) {
   );
 }
 
+// Танхимын хамгаалалтын хүсэлт: онлайн хүсэлт шийдэгдсэн, хүссэн оноогоо аваагүй бодлогоор
+function HallDefenseBox({ req, open, onChanged }) {
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({ teacher: req.hall_teacher || '', note: req.hall_note || '' });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const requested = Boolean(req.hall_requested_at);
+  if (!requested && !(open && req.hall_eligible)) return null;
+
+  const run = async (fn) => {
+    setBusy(true); setErr(null);
+    try { await fn(); setEditing(false); await onChanged(); }
+    catch (e) { setErr(apiErrorText(e.response?.data, 'Алдаа гарлаа')); }
+    finally { setBusy(false); }
+  };
+  const submit = (e) => { e.preventDefault(); run(() => requestHallDefense(req.id, form)); };
+
+  if (requested && !editing) {
+    return (
+      <Alert variant="info" className="mt-2 mb-0 py-2 small">
+        <div className="fw-semibold">Танхимаар хамгаалах хүсэлт гаргасан ({fmtDate(req.hall_requested_at)})</div>
+        <div>Хамгаалах: {req.hall_teacher}</div>
+        {req.hall_note && <div style={{ whiteSpace: 'pre-wrap' }}>{req.hall_note}</div>}
+        {err && <div className="text-danger">{err}</div>}
+        {open && (
+          <div className="d-flex gap-2 mt-1">
+            <Button size="sm" variant="outline-primary" disabled={busy} onClick={() => setEditing(true)}>Засах</Button>
+            <Button size="sm" variant="outline-secondary" disabled={busy}
+                    onClick={() => run(() => withdrawHallDefense(req.id))}>Цуцлах</Button>
+          </div>
+        )}
+      </Alert>
+    );
+  }
+  if (!editing) {
+    return (
+      <Button size="sm" variant="outline-primary" className="mt-2" onClick={() => setEditing(true)}>
+        Танхимаар хамгаалах хүсэлт гаргах
+      </Button>
+    );
+  }
+  return (
+    <Form onSubmit={submit} className="mt-2 p-2 border rounded bg-light">
+      <Form.Group className="mb-2">
+        <Form.Label className="small mb-1">Танхимд хэн хамгаалах вэ? (багшийн овог нэр; чөлөөт ангилал бол «Өөрөө»)</Form.Label>
+        <Form.Control size="sm" required maxLength={150} value={form.teacher}
+                      onChange={(e) => setForm({ ...form, teacher: e.target.value })} />
+      </Form.Group>
+      <Form.Group className="mb-2">
+        <Form.Label className="small mb-1">Нэмэлт тайлбар (заавал биш)</Form.Label>
+        <Form.Control as="textarea" rows={2} size="sm" value={form.note}
+                      onChange={(e) => setForm({ ...form, note: e.target.value })} />
+      </Form.Group>
+      {err && <Alert variant="danger" className="py-1 small">{err}</Alert>}
+      <div className="d-flex gap-2">
+        <Button size="sm" type="submit" disabled={busy}>{busy ? <Spinner size="sm" animation="border" /> : 'Илгээх'}</Button>
+        <Button size="sm" variant="link" disabled={busy} onClick={() => setEditing(false)}>Болих</Button>
+      </div>
+    </Form>
+  );
+}
+
 export function MyDefenseTab({ registrationId, active, problemCount, initialProblem }) {
   const fetcher = useCallback(() => getMeDefenseRequests(registrationId), [registrationId]);
   const { data, error, reload } = useTabData(active, fetcher);
@@ -351,6 +414,21 @@ export function MyDefenseTab({ registrationId, active, problemCount, initialProb
         </Alert>
       )}
 
+      {(data.hall_requests_open || data.hall_defense_at) && (
+        <Alert variant="light" className="border small">
+          <div className="fw-semibold">Танхимын бодолт хамгаалалт</div>
+          {data.hall_defense_at
+            ? <div>{fmtDate(data.hall_defense_at)}{data.hall_defense_venue ? `, ${data.hall_defense_venue}` : ''}</div>
+            : <div>Цаг, байрыг дараа мэдэгдэнэ.</div>}
+          {data.hall_requests_open ? (
+            <div>
+              Онлайн хүсэлтээрээ хүссэн оноогоо аваагүй бол тухайн бодлогын хүсэлтийн доороос танхимаар хамгаалах
+              хүсэлт гаргана. Хүсэлт {fmtDate(data.hall_request_deadline)} хүртэл авна.
+            </div>
+          ) : data.hall_request_deadline && <div>Танхимын хүсэлт авах хугацаа дууссан.</div>}
+        </Alert>
+      )}
+
       <h6>Миний хүсэлтүүд</h6>
       {data.requests.length === 0 ? (
         <div className="text-muted small">Хүсэлт гаргаагүй байна.</div>
@@ -387,6 +465,7 @@ export function MyDefenseTab({ registrationId, active, problemCount, initialProb
             {r.status === 'SUBMITTED' && (
               <Button size="sm" variant="outline-secondary" className="mt-2" onClick={() => withdraw(r.id)}>Цуцлах</Button>
             )}
+            <HallDefenseBox req={r} open={data.hall_requests_open} onChanged={reload} />
           </Card.Body>
         </Card>
       ))}

@@ -7,7 +7,7 @@ import ResultsTable from './ResultsTable';
 import {
   apiErrorText, createAdminMaterial, decideDefenseRequest, DEFENSE_STATUS, deleteAdminMaterial, fmtDate, fmtScore,
   getAdminDefenseRequests, getAdminMaterials, getAdminResults, getAdminScores, importScoresCsv, publishResults,
-  saveAdminScores, setDefenseDeadline, setMaxScore, setRankingRelease, updateAdminMaterial,
+  saveAdminScores, setDefenseDeadline, setHallDefense, setMaxScore, setRankingRelease, updateAdminMaterial,
 } from '../../services/olympiadService';
 
 const Loading = () => <div className="py-4 text-center"><Spinner animation="border" size="sm" /></div>;
@@ -40,12 +40,15 @@ export function AdminScoresPanel({ slug, active }) {
   const [hours, setHours] = useState('');
   const [deadlineInput, setDeadlineInput] = useState('');  // огноогоор тавих эцсийн хугацаа (хоосон — «N цаг»)
   const [maxInput, setMaxInput] = useState('');
+  const [hall, setHall] = useState({ at: '', venue: '', deadline: '' });  // танхимын хамгаалалтын тохиргоо
 
   const load = useCallback(() => getAdminScores(slug).then((g) => {
     setGrid(g);
     setHours(String(g.defense_window_hours));
     setDeadlineInput(deadlineInputValue(g.defense_deadline_at));
     setMaxInput(String(g.max_score));
+    setHall({ at: deadlineInputValue(g.hall_defense_at), venue: g.hall_defense_venue || '',
+      deadline: deadlineInputValue(g.hall_request_deadline_at) });
   }).catch(() => setError('Оноо ачаалахад алдаа гарлаа')), [slug]);
   useEffect(() => { if (active && !grid) load(); }, [active, grid, load]);
 
@@ -122,6 +125,20 @@ export function AdminScoresPanel({ slug, active }) {
       setDeadlineInput(deadlineInputValue(g.defense_deadline_at));
       setMsg(g.defense_deadline_at ? `Бодолт хамгаалах эцсийн хугацаа: ${fmtDate(g.defense_deadline_at)}.`
         : `Эцсийн хугацааг нийтэлснээс хойш ${g.defense_window_hours} цагаар тоолно.`);
+    } catch (err) {
+      setError(apiErrorText(err.response?.data, 'Хадгалахад алдаа гарлаа'));
+    } finally { setBusy(false); }
+  };
+
+  const saveHall = async () => {
+    setBusy(true); setError(null); setMsg(null);
+    const iso = (v) => (v ? new Date(v).toISOString() : null);
+    try {
+      const g = await setHallDefense(slug, { hall_defense_at: iso(hall.at), hall_defense_venue: hall.venue,
+        hall_request_deadline_at: iso(hall.deadline) });
+      setGrid(g);
+      setMsg(g.hall_request_deadline_at
+        ? `Танхимын хүсэлт ${fmtDate(g.hall_request_deadline_at)} хүртэл авна.` : 'Танхимын хүсэлт авахгүй (хугацаа тавиагүй).');
     } catch (err) {
       setError(apiErrorText(err.response?.data, 'Хадгалахад алдаа гарлаа'));
     } finally { setBusy(false); }
@@ -207,6 +224,31 @@ export function AdminScoresPanel({ slug, active }) {
                 </Button>
               </div>
               {dirty > 0 && <div className="small text-warning mt-1">Эхлээд өөрчлөлтөө хадгална уу.</div>}
+              <hr />
+              <div className="small fw-semibold mb-1">Танхимын бодолт хамгаалалт</div>
+              <div className="d-flex gap-2 flex-wrap align-items-center mb-2">
+                <InputGroup size="sm" style={{ maxWidth: 300 }}>
+                  <InputGroup.Text>Болох цаг</InputGroup.Text>
+                  <Form.Control type="datetime-local" value={hall.at} onChange={(e) => setHall({ ...hall, at: e.target.value })} />
+                </InputGroup>
+                <InputGroup size="sm" style={{ maxWidth: 360 }}>
+                  <InputGroup.Text>Байр</InputGroup.Text>
+                  <Form.Control value={hall.venue} maxLength={255} placeholder="МУИС 1-р байр, 130 тоот"
+                                onChange={(e) => setHall({ ...hall, venue: e.target.value })} />
+                </InputGroup>
+                <InputGroup size="sm" style={{ maxWidth: 330 }}>
+                  <InputGroup.Text>Хүсэлт авах хүртэл</InputGroup.Text>
+                  <Form.Control type="datetime-local" value={hall.deadline}
+                                onChange={(e) => setHall({ ...hall, deadline: e.target.value })} />
+                </InputGroup>
+                <Button size="sm" variant="outline-primary" onClick={saveHall} disabled={busy}>Хадгалах</Button>
+              </div>
+              <div className="small text-muted mb-2">
+                Онлайн хүсэлтээрээ хүссэн оноогоо аваагүй сурагч тухайн бодлогоор «Хүсэлт авах хүртэл» хугацаанд системээр
+                танхимын хүсэлт гаргана. {grid.hall_requests_open
+                  ? <Badge bg="success">Хүсэлт авч байна</Badge> : <Badge bg="secondary">Хүсэлт авахгүй</Badge>}
+                {' '}Танхимын хүсэлт: {grid.hall_requests ?? 0}
+              </div>
               <hr />
               <Form.Check type="switch" id="ranking-manual" className="small"
                           label="Бүтэн жагсаалт, байрыг гараар нээх (жишээ нь танхимын хамгаалалтын дараа)"
@@ -534,6 +576,12 @@ function DefenseDecisionCard({ req, maxScore, onDecided }) {
               {req.status === 'ACCEPTED' && <> → <strong>{fmtScore(req.score_after)}</strong></>}
               {!decided && <> · одоо: <strong>{fmtScore(req.current_score)}</strong></>}
             </div>
+            {req.hall_requested_at && (
+              <Alert variant="info" className="mt-2 mb-0 py-1 small">
+                <strong>Танхимаар хамгаалах</strong> ({fmtDate(req.hall_requested_at)}) · {req.hall_teacher}
+                {req.hall_note && <div style={{ whiteSpace: 'pre-wrap' }}>{req.hall_note}</div>}
+              </Alert>
+            )}
             {req.attachments.length > 0 && (
               <>
                 <div className="small text-muted mt-2">Хавсралт</div>
@@ -612,6 +660,7 @@ export function AdminDefensePanel({ slug, active, maxScore = 7 }) {
           <option value="ACCEPTED">Оноо өөрчлөгдсөн</option>
           <option value="REJECTED">Татгалзсан</option>
           <option value="WITHDRAWN">Цуцалсан</option>
+          <option value="hall">Танхимаар хамгаалах</option>
           <option value="">Бүгд</option>
         </Form.Select>
         {items && <span className="small text-muted">{items.length} хүсэлт</span>}
