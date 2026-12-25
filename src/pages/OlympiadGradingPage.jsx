@@ -268,6 +268,7 @@ function DefensePanel({ slug, max, onChanged }) {
   const [status, setStatus] = useState('open');
   const [list, setList] = useState(null);
   const [form, setForm] = useState({});  // id → {response, new_score}
+  const [busyId, setBusyId] = useState(null);  // илгээж буй хүсэлт — давхар дарахаас хамгаална
   const [error, setError] = useState(null);
   const load = useCallback(() => getGradingDefenses(slug, status).then(setList)
     .catch((e) => setError(apiErrorText(e.response?.data, 'Ачаалахад алдаа гарлаа'))), [slug, status]);
@@ -275,11 +276,11 @@ function DefensePanel({ slug, max, onChanged }) {
 
   const decide = async (r, st) => {
     const f = form[r.id] || {};
-    setError(null);
+    setBusyId(r.id); setError(null);
     try {
       await decideGradingDefense(slug, r.id, { status: st, response: f.response || '', new_score: norm(f.new_score ?? '') });
       await load(); onChanged();
-    } catch (e) { setError(apiErrorText(e.response?.data, 'Шийдэхэд алдаа гарлаа')); }
+    } catch (e) { setError(apiErrorText(e.response?.data, 'Шийдэхэд алдаа гарлаа')); } finally { setBusyId(null); }
   };
   const set = (id, k, v) => setForm((s) => ({ ...s, [id]: { ...s[id], [k]: v } }));
 
@@ -334,9 +335,9 @@ function DefensePanel({ slug, max, onChanged }) {
                                     value={f.new_score ?? ''} isInvalid={!validScore(f.new_score ?? '', max)}
                                     onChange={(e) => set(r.id, 'new_score', e.target.value)} />
                       <div className="d-flex gap-2">
-                        <Button variant="success" onClick={() => decide(r, 'ACCEPTED')}>Оноо өөрчлөх</Button>
-                        <Button variant="outline-danger" onClick={() => decide(r, 'REJECTED')}>Татгалзах</Button>
-                        {r.status === 'SUBMITTED' && <Button variant="outline-secondary" onClick={() => decide(r, 'IN_REVIEW')}>Хянаж байна</Button>}
+                        <Button variant="success" disabled={busyId !== null} onClick={() => decide(r, 'ACCEPTED')}>Оноо өөрчлөх</Button>
+                        <Button variant="outline-danger" disabled={busyId !== null} onClick={() => decide(r, 'REJECTED')}>Татгалзах</Button>
+                        {r.status === 'SUBMITTED' && <Button variant="outline-secondary" disabled={busyId !== null} onClick={() => decide(r, 'IN_REVIEW')}>Хянаж байна</Button>}
                       </div>
                     </>
                   )}
