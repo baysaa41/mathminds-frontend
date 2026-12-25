@@ -575,6 +575,7 @@ function DefenseDecisionCard({ req, maxScore, onDecided }) {
               Оноо: {fmtScore(req.score_before)}
               {req.status === 'ACCEPTED' && <> → <strong>{fmtScore(req.score_after)}</strong></>}
               {!decided && <> · одоо: <strong>{fmtScore(req.current_score)}</strong></>}
+              {req.requested_score != null && <> · хүссэн: <strong>{fmtScore(req.requested_score)}</strong></>}
             </div>
             {req.hall_requested_at && (
               <Alert variant="info" className="mt-2 mb-0 py-1 small">

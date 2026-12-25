@@ -331,7 +331,7 @@ function HallDefenseBox({ req, open, onChanged }) {
 export function MyDefenseTab({ registrationId, active, problemCount, initialProblem }) {
   const fetcher = useCallback(() => getMeDefenseRequests(registrationId), [registrationId]);
   const { data, error, reload } = useTabData(active, fetcher);
-  const [form, setForm] = useState({ problem_no: '', reason: '', images: [] });
+  const [form, setForm] = useState({ problem_no: '', reason: '', requested_score: '', images: [] });
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState(null);
 
@@ -351,7 +351,7 @@ export function MyDefenseTab({ registrationId, active, problemCount, initialProb
     setFormError(null);
     try {
       await createDefenseRequest(registrationId, { ...form, problem_no: Number(form.problem_no) });
-      setForm({ problem_no: '', reason: '', images: [] });
+      setForm({ problem_no: '', reason: '', requested_score: '', images: [] });
       e.target.reset();
       await reload();
     } catch (err) {
@@ -397,6 +397,12 @@ export function MyDefenseTab({ registrationId, active, problemCount, initialProb
                 <Form.Label className="small">Тайлбар — аль алхамд оноо дутуу тавигдсан гэж үзэж байна вэ?</Form.Label>
                 <Form.Control as="textarea" rows={4} required value={form.reason}
                               onChange={(e) => setForm({ ...form, reason: e.target.value })} />
+              </Form.Group>
+              <Form.Group className="mb-2">
+                <Form.Label className="small">Хүсэх оноо — энэ бодлогод нийт хэдэн оноо авах ёстой гэж үзэж байна вэ?</Form.Label>
+                <Form.Control inputMode="decimal" required style={{ maxWidth: 120 }} value={form.requested_score}
+                              onChange={(e) => setForm({ ...form, requested_score: e.target.value })} />
+                <Form.Text className="small">Хүсэлтээр энэ оноондоо хүрээгүй тохиолдолд танхимын хамгаалалтад хүсэлт гаргаж болно.</Form.Text>
               </Form.Group>
               <Form.Group className="mb-3">
                 <Form.Label className="small">Зураг (заавал биш, {data.max_attachments} хүртэл)</Form.Label>
@@ -444,6 +450,7 @@ export function MyDefenseTab({ registrationId, active, problemCount, initialProb
               <div className="small">
                 Оноо: {fmtScore(r.score_before)}
                 {r.status === 'ACCEPTED' && <> → <strong>{fmtScore(r.score_after)}</strong></>}
+                {r.requested_score != null && <div className="text-muted">Хүссэн: {fmtScore(r.requested_score)}</div>}
               </div>
             </div>
             <div className="mt-2 small" style={{ whiteSpace: 'pre-wrap' }}>{r.reason}</div>

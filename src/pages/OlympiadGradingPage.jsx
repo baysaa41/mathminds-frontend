@@ -306,6 +306,7 @@ function DefensePanel({ slug, max, onChanged }) {
                 <strong>№{r.participant_no} {r.full_name}</strong> · Бодлого №{r.problem_no}
                 {r.category && <span className="text-muted small"> · {r.category}</span>}
                 <span className="small"> · одоогийн оноо <b>{r.current_score ?? '—'}</b></span>
+                {r.requested_score != null && <span className="small"> · хүссэн <b>{r.requested_score}</b></span>}
               </span>
               <span>
                 <Badge bg={done ? 'secondary' : 'warning'} text={done ? undefined : 'dark'}>{DEFENSE_STATUS[r.status]?.[1] || r.status}</Badge>
