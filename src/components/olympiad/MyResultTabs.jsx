@@ -310,9 +310,13 @@ function HallDefenseBox({ req, open, onChanged }) {
   return (
     <Form onSubmit={submit} className="mt-2 p-2 border rounded bg-light">
       <Form.Group className="mb-2">
-        <Form.Label className="small mb-1">Танхимд хэн хамгаалах вэ? (багшийн овог нэр; чөлөөт ангилал бол «Өөрөө»)</Form.Label>
-        <Form.Control size="sm" required maxLength={150} value={form.teacher}
+        <Form.Label className="small mb-1">Хамгаалах багшийн овог нэр, сургууль</Form.Label>
+        <Form.Control size="sm" required maxLength={150} value={form.teacher} placeholder="Жишээ нь: Бат Дорж, 1-р сургууль"
                       onChange={(e) => setForm({ ...form, teacher: e.target.value })} />
+        <Form.Text className="small">
+          Сурагчийг зөвхөн түүний харьяа сургуулийн багш төлөөлнө, сургалтын төвийн багш оролцох боломжгүй. Багш
+          бодолттой бүрэн танилцаж, хамгаалах үндэслэлээ засагч нарт тайлбарлах чадвартай байх ёстой.
+        </Form.Text>
       </Form.Group>
       <Form.Group className="mb-2">
         <Form.Label className="small mb-1">Нэмэлт тайлбар (заавал биш)</Form.Label>
