@@ -1,5 +1,6 @@
 // src/pages/ClassLoginPage.jsx
-// Ангийн QR-аар нэвтрэх: /k/<код> — ангийн нэрс → өөрийн нэр → имэйлээр нэвтрэх линк авна.
+// Ангийн QR: /k/<код> — ангийн нэрс → өөрийн нэр → имэйл, нууц үгээ НЭГ удаа тохируулах линк авна.
+// Тохируулсан сурагчийг энгийн нэвтрэх хуудас руу заана.
 // Линк нь /k/enter#<token> (ClassLoginEnterPage) руу очно. Утсанд зориулсан, нэвтрэлт шаардахгүй.
 
 import React, { useEffect, useState } from 'react';
@@ -34,8 +35,7 @@ function StudentStep({ code, student, onBack }) {
     setSending(true);
     setError('');
     try {
-      const body = { student: student.id };
-      if (isNew) Object.assign(body, form, { email: typing ? form.email.trim() : '' });
+      const body = { student: student.id, ...form, email: typing ? form.email.trim() : '' };
       const { data } = await apiClient.post(`/users/api/class-login/${code}/send/`, body);
       setSentTo(data.sent_to);
     } catch (err) {
@@ -63,14 +63,22 @@ function StudentStep({ code, student, onBack }) {
         <p>Энэ бүртгэлд имэйл байхгүй байна. Нэвтрэх нэр, нууц үгээрээ нэвтрэх, эсвэл багшдаа хэлнэ үү.</p>
       )}
 
-      {info && info.state !== 'no_email' && !sentTo && (
+      {info?.state === 'active' && (
+        <>
+          <p>
+            Чи бүртгэлээ тохируулчихсан байна. <strong style={{ overflowWrap: 'anywhere' }}>{info.email_hint}</strong> имэйл,
+            нууц үгээрээ нэвтэрнэ үү. QR код дахин хэрэггүй.
+          </p>
+          <Link to="/login" className="btn btn-primary btn-lg w-100">Нэвтрэх</Link>
+          <Link to="/password-reset" className="btn btn-outline-primary w-100 mt-3">Нууц үгээ мартсан</Link>
+          <p className="small text-muted mt-3 mb-0">Энэ имэйлээ нээж чадахгүй бол багшдаа хэлээрэй.</p>
+        </>
+      )}
+
+      {isNew && !sentTo && (
         <Form onSubmit={submit}>
-          {!isNew && (
-            <p>
-              Нэвтрэх линкийг <strong style={{ overflowWrap: 'anywhere' }}>{info.email_hint}</strong> хаяг руу илгээнэ.
-            </p>
-          )}
-          {isNew && !typing && (
+          <p>Имэйл, нууц үгээ нэг удаа тохируулна. Дараа нь QR-гүйгээр нэвтэрнэ.</p>
+          {!typing && (
             <p>
               Бүртгэлээ дуусгах линкийг <strong style={{ overflowWrap: 'anywhere' }}>{info.email_hint}</strong> хаяг
               руу илгээнэ. Энэ хаягаа ашигладаггүй бол өөр имэйл бичээрэй.
@@ -86,7 +94,7 @@ function StudentStep({ code, student, onBack }) {
               <Form.Text>Цаашид энэ имэйлээрээ нэвтэрнэ. Нээж чаддаг хаягаа бичээрэй.</Form.Text>
             </Form.Group>
           )}
-          {isNew && info.needs_last_name && (
+          {info.needs_last_name && (
             <Form.Group className="mb-3" controlId="class-last-name">
               <Form.Label>Овог</Form.Label>
               <Form.Control size="lg" required maxLength={100} value={form.last_name} onChange={set('last_name')} />
@@ -95,20 +103,15 @@ function StudentStep({ code, student, onBack }) {
           <Button type="submit" size="lg" className="w-100" disabled={sending}>
             {sending ? <Spinner size="sm" animation="border" /> : 'Линк авах'}
           </Button>
-          {isNew && info.email_hint && (
+          {info.email_hint && (
             <Button variant="link" className="w-100 mt-2" onClick={() => setUseOther((v) => !v)}>
               {useOther ? 'Бүртгэлтэй имэйлээ ашиглах' : 'Өөр имэйл бичих'}
             </Button>
           )}
-          {!isNew && (
-            <p className="small text-muted mt-3 mb-0">
-              Энэ имэйлээ нээж чадахгүй бол багшдаа хэлээрэй.
-            </p>
-          )}
         </Form>
       )}
 
-      {info && !sentTo && (
+      {info && info.state !== 'active' && !sentTo && (
         <Link to="/login" className="btn btn-outline-primary w-100 mt-3">
           Би нэвтрэх нэр, нууц үгээ санаж байна
         </Link>
@@ -147,8 +150,8 @@ export default function ClassLoginPage() {
             <>
               <h1 className="h4 mb-2">Өөрийн нэр дээрээ дарна уу</h1>
               <div className="d-flex flex-wrap gap-3 small mb-3">
-                <span><span className="text-success" aria-hidden="true">●</span> Өмнө нэвтэрсэн</span>
-                <span><span className="text-primary" aria-hidden="true">○</span> Нэвтэрч үзээгүй</span>
+                <span><span className="text-success" aria-hidden="true">●</span> Тохируулсан</span>
+                <span><span className="text-primary" aria-hidden="true">○</span> Тохируулаагүй</span>
               </div>
               <div className="d-grid gap-2">
                 {group.students.map((s) => (
@@ -158,7 +161,7 @@ export default function ClassLoginPage() {
                   >
                     {s.name}
                     {/* Өнгө ялгадаггүй хүнд, дэлгэц уншигчид мөн ойлгомжтой байлгана */}
-                    {s.active && <span aria-label="өмнө нэвтэрсэн">✓</span>}
+                    {s.active && <span aria-label="тохируулсан">✓</span>}
                   </Button>
                 ))}
               </div>

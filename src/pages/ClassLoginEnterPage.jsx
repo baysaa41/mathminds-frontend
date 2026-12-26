@@ -28,18 +28,16 @@ export default function ClassLoginEnterPage() {
       .catch((err) => setError(err.response?.data?.error || 'Холболт амжилтгүй. Хуудсаа дахин ачаална уу.'));
   }, [token]);
 
-  const isNew = info?.kind === 'register';
-
   const submit = async (e) => {
     e.preventDefault();
-    if (isNew && password.length < 8) {
+    if (password.length < 8) {
       setError('Нууц үг дор хаяж 8 тэмдэгттэй байна.');
       return;
     }
     setBusy(true);
     setError('');
     try {
-      const { data } = await apiClient.post('/users/api/class-login/enter/', isNew ? { token, password } : { token });
+      const { data } = await apiClient.post('/users/api/class-login/enter/', { token, password });
       login(data.user, data.token); // view-as горимыг дуусгаад React state-г шинэчилнэ
       authService.storeSession(data); // refresh token-ийг хадгална
       navigate('/', { replace: true });
@@ -60,30 +58,26 @@ export default function ClassLoginEnterPage() {
           {info && (
             <Form onSubmit={submit}>
               <h1 className="h4 mb-3">Сайн уу, {info.first_name}!</h1>
-              {isNew && (
-                <>
-                  <p>
-                    Нууц үгээ зохиогоод бүртгэлээ дуусгана уу. Цаашид доорх имэйл, нууц үгээрээ нэвтэрнэ.
-                  </p>
-                  <Form.Group className="mb-3" controlId="enter-email">
-                    <Form.Label>Имэйл</Form.Label>
-                    <Form.Control type="email" autoComplete="username" size="lg" readOnly value={info.email} />
-                  </Form.Group>
-                  <Form.Group className="mb-3" controlId="enter-password">
-                    <Form.Label>Шинэ нууц үг (8-аас дээш тэмдэгт)</Form.Label>
-                    <Form.Control
-                      type={show ? 'text' : 'password'} autoComplete="new-password" size="lg" required
-                      value={password} onChange={(e) => setPassword(e.target.value)}
-                    />
-                    <Form.Check
-                      id="enter-show" className="mt-2" label="Нууц үгийг харуулах"
-                      checked={show} onChange={(e) => setShow(e.target.checked)}
-                    />
-                  </Form.Group>
-                </>
-              )}
+              <p>
+                Нууц үгээ зохиогоод бүртгэлээ дуусгана уу. Цаашид доорх имэйл, нууц үгээрээ нэвтэрнэ, QR дахин хэрэггүй.
+              </p>
+              <Form.Group className="mb-3" controlId="enter-email">
+                <Form.Label>Имэйл</Form.Label>
+                <Form.Control type="email" autoComplete="username" size="lg" readOnly value={info.email} />
+              </Form.Group>
+              <Form.Group className="mb-3" controlId="enter-password">
+                <Form.Label>Шинэ нууц үг (8-аас дээш тэмдэгт)</Form.Label>
+                <Form.Control
+                  type={show ? 'text' : 'password'} autoComplete="new-password" size="lg" required
+                  value={password} onChange={(e) => setPassword(e.target.value)}
+                />
+                <Form.Check
+                  id="enter-show" className="mt-2" label="Нууц үгийг харуулах"
+                  checked={show} onChange={(e) => setShow(e.target.checked)}
+                />
+              </Form.Group>
               <Button type="submit" size="lg" className="w-100" disabled={busy}>
-                {busy ? <Spinner size="sm" animation="border" /> : isNew ? 'Бүртгэлээ дуусгах' : 'Нэвтрэх'}
+                {busy ? <Spinner size="sm" animation="border" /> : 'Бүртгэлээ дуусгах'}
               </Button>
             </Form>
           )}
