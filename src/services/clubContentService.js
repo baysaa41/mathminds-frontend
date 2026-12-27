@@ -57,6 +57,15 @@ export const moveVideoDown = async (id) => {
   return response.data;
 };
 
+/**
+ * Видео дээр дарсныг тоолох (бичлэгийг хэдэн хүн нээснийг мэдэхийн тулд)
+ * POST /api/marketing/video-click/
+ * Алдаа гарсан ч хэрэглэгчид нөлөөлөхгүй — дуугүй алгасна.
+ */
+export const recordVideoClick = (id) => {
+  apiClient.post('/api/marketing/video-click/', { video: id }).catch(() => {});
+};
+
 // -----------------------------------------------------------------
 // Meeting Management Functions
 // -----------------------------------------------------------------
