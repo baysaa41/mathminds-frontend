@@ -120,6 +120,8 @@ const NotificationsPage = () => {
       navigate(`/post/${notification.action_object.uuid}`);
     } else if (notification.target?.type === 'post') {
       navigate(`/post/${notification.target.uuid}`);
+    } else if (notification.target?.type === 'club_assignment') {
+      navigate(`/clubs/${notification.target.club_id}/assignments/${notification.target.id}`);
     } else if (notification.target?.type === 'club') {
       navigate(`/clubs/${notification.target.id}`);
     }

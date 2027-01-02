@@ -40,3 +40,8 @@ export const getAssignmentProgress = async (assignmentId) => {
 export const gradeSubmission = async (assignmentId, data) => {
   return apiClient.post(`/api/club-assignments/${assignmentId}/grade_submission/`, data).then(r => r.data);
 };
+
+// Оноо тавихгүйгээр тайлбар өгөх; reopen=true бол засуулахаар буцаана.
+export const sendSubmissionFeedback = async (assignmentId, data) => {
+  return apiClient.post(`/api/club-assignments/${assignmentId}/feedback_submission/`, data).then(r => r.data);
+};
