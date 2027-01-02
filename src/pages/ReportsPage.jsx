@@ -187,7 +187,7 @@ const ReportsPage = () => {
                             to={`/profile/${report.reporter_details.username}`}
                             className="text-decoration-none"
                           >
-                            {report.reporter_details.first_name || report.reporter_details.email}
+                            {report.reporter_details.first_name || report.reporter_details.username}
                           </Link>
                         ) : (
                           <span className="text-muted">N/A</span>

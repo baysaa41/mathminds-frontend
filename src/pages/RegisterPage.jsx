@@ -27,6 +27,7 @@ const RegisterPage = () => {
     password_confirm: '',
     first_name: prefill.first_name || '',
     last_name: prefill.last_name || '',
+    telephone_number: prefill.phone || '',
   });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -61,6 +62,10 @@ const RegisterPage = () => {
       errors.email = 'И-мэйл хаяг шаардлагатай';
     } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
       errors.email = 'И-мэйл хаяг буруу байна';
+    }
+
+    if (formData.telephone_number && !/^\+?\d{8,15}$/.test(formData.telephone_number.replace(/[\s\-()]/g, ''))) {
+      errors.telephone_number = 'Утасны дугаар буруу байна (жишээ нь 99112233)';
     }
 
     if (!formData.password) {
@@ -98,6 +103,7 @@ const RegisterPage = () => {
         password: formData.password,
         first_name: formData.first_name,
         last_name: formData.last_name,
+        telephone_number: formData.telephone_number.trim() || null,
       });
 
       const { token, user } = response.data;
@@ -275,6 +281,24 @@ const RegisterPage = () => {
                 style={{ borderRadius: '8px' }}
               />
               <Form.Control.Feedback type="invalid">{validationErrors.email}</Form.Control.Feedback>
+            </Form.Group>
+
+            <Form.Group className="mb-3">
+              <Form.Label className="small fw-semibold text-secondary">Утасны дугаар</Form.Label>
+              <Form.Control
+                type="tel"
+                name="telephone_number"
+                placeholder="99112233"
+                value={formData.telephone_number}
+                onChange={handleChange}
+                disabled={loading}
+                inputMode="tel"
+                autoComplete="tel"
+                isInvalid={!!validationErrors.telephone_number}
+                style={{ borderRadius: '8px' }}
+              />
+              <Form.Text className="text-muted small">Заавал биш. Хичээлийн цаг өөрчлөгдөх зэрэг чухал мэдээллийг дамжуулахад хэрэглэнэ.</Form.Text>
+              <Form.Control.Feedback type="invalid">{validationErrors.telephone_number}</Form.Control.Feedback>
             </Form.Group>
 
             <Form.Group className="mb-3">

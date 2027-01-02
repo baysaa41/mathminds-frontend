@@ -61,6 +61,7 @@ apiClient.interceptors.request.use(
       'generate_weekly_article',
       'explain-wrong-choice',
       'hint-solution',
+      'ai_check_answer',
     ];
     const LONG_AI_ENDPOINTS = [
       'solver/turn',

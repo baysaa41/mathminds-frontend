@@ -130,11 +130,16 @@ const UngradedCard = ({ count, submissions }) => (
   </div>
 );
 
-const WeakStudentsCard = ({ students }) => (
+const WeakStudentsCard = ({ students, windowDays }) => (
   <div className="card border-0 shadow-sm mb-3">
-    <div className="card-header bg-white fw-semibold py-2 d-flex align-items-center gap-2" style={{ fontSize: '0.85rem' }}>
-      <AlertTriangle size={15} />
-      <span>Дэмжлэг хэрэгтэй сурагчид</span>
+    <div className="card-header bg-white fw-semibold py-2" style={{ fontSize: '0.85rem' }}>
+      <div className="d-flex align-items-center gap-2">
+        <AlertTriangle size={15} />
+        <span>Дэмжлэг хэрэгтэй сурагчид</span>
+      </div>
+      <div className="text-muted fw-normal" style={{ fontSize: '0.72rem' }}>
+        Сүүлийн {windowDays || 60} хоногийн хариултаар · сул сэдэв олон, алдаа их нь дээр
+      </div>
     </div>
     {students.length === 0 ? (
       <div className="card-body text-muted text-center py-3" style={{ fontSize: '0.82rem' }}>
@@ -142,19 +147,31 @@ const WeakStudentsCard = ({ students }) => (
       </div>
     ) : (
       <div className="list-group list-group-flush">
-        {students.map((s, i) => (
-          <div key={`${s.student_username}-${s.topic_name}-${i}`}
-            className="d-flex align-items-center justify-content-between py-2 px-3 border-top">
-            <div>
+        {students.map((s) => (
+          <div key={s.student_username} className="py-2 px-3 border-top">
+            <div className="d-flex align-items-center justify-content-between gap-2">
               <Link to={`/teacher-dashboard/students/${encodeURIComponent(s.student_username)}`}
                 className="fw-medium text-decoration-none" style={{ fontSize: '0.85rem' }}>
                 {s.student_name}
               </Link>
-              <MathText as="div" className="text-muted" style={{ fontSize: '0.72rem' }}>{s.topic_name}</MathText>
+              <span className="text-muted flex-shrink-0" style={{ fontSize: '0.72rem' }}>
+                {s.weak_topic_count} сул сэдэв · {fmtDate(s.last_active)}
+              </span>
             </div>
-            <span className="fw-semibold" style={{ fontSize: '0.85rem', color: masteryColor(s.mastery_score) }}>
-              {Math.round(s.mastery_score * 100)}%
-            </span>
+            {s.topics.map((t, i) => (
+              <div key={i} className="d-flex align-items-center justify-content-between gap-2 ps-2">
+                <MathText as="div" className="text-muted" style={{ fontSize: '0.72rem' }}>{t.topic_name}</MathText>
+                <span className="fw-semibold flex-shrink-0" style={{ fontSize: '0.75rem', color: masteryColor(t.score) }}
+                  title="Зөв / бодсон бодлого (сүүлийн оролдлогоор)">
+                  {t.problems_correct}/{t.problems_attempted}
+                </span>
+              </div>
+            ))}
+            {s.weak_topic_count > s.topics.length && (
+              <div className="text-muted ps-2" style={{ fontSize: '0.7rem' }}>
+                + {s.weak_topic_count - s.topics.length} сэдэв
+              </div>
+            )}
           </div>
         ))}
       </div>
@@ -200,7 +217,7 @@ const TeacherDashboardPage = () => {
       <DailyProblemsLinkCard />
       <StudentReportSearchCard />
       <UngradedCard count={data.ungraded_count} submissions={data.ungraded_submissions} />
-      <WeakStudentsCard students={data.weak_students} />
+      <WeakStudentsCard students={data.weak_students} windowDays={data.weak_students_window_days} />
       <ClubsCard clubs={data.clubs} />
     </div>
   );

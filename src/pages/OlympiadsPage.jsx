@@ -2,25 +2,45 @@
 // Олимпиадын жагсаалт
 
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Container, Card, Badge, Spinner, Alert, Button } from 'react-bootstrap';
-import { getOlympiads, fmtRange, registrationCountdown } from '../services/olympiadService';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Container, Card, Badge, Spinner, Alert, Button, Nav, Pagination } from 'react-bootstrap';
+import { getOlympiadsTab, fmtRange, registrationCountdown } from '../services/olympiadService';
 import { useAuth } from '../context/AuthContext';
 
 function OlympiadsPage() {
   const { user } = useAuth();
-  const [items, setItems] = useState([]);
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'past' ? 'past' : 'active';
+  const page = Math.max(1, Number(params.get('page')) || 1);
+  const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const items = data?.results || [];
 
   useEffect(() => {
-    getOlympiads()
-      .then(setItems)
+    setLoading(true);
+    setError(null);
+    getOlympiadsTab(tab, page)
+      .then(setData)
       .catch(() => setError('Олимпиадын жагсаалт татахад алдаа гарлаа'))
       .finally(() => setLoading(false));
-  }, []);
+  }, [tab, page]);
 
-  if (loading) return <Container className="py-5 text-center"><Spinner animation="border" /></Container>;
+  const go = (t, p = 1) => {
+    const next = {};
+    if (t === 'past') next.tab = 'past';
+    if (p > 1) next.page = String(p);
+    setParams(next);
+    window.scrollTo(0, 0);
+  };
+  const count = (t) => (data?.counts ? ` (${data.counts[t]})` : '');
+  const pages = data?.num_pages || 1;
+  // Хуудасны дугаарууд: эхний, сүүлийн, одоогийнхоос ±2, завсарт «…»
+  const pageNums = [];
+  for (let p = 1; p <= pages; p += 1) {
+    if (p === 1 || p === pages || Math.abs(p - page) <= 2) pageNums.push(p);
+    else if (pageNums[pageNums.length - 1] !== '…') pageNums.push('…');
+  }
 
   return (
     <Container fluid className="py-4 px-md-4" style={{ maxWidth: 1400 }}>
@@ -33,9 +53,16 @@ function OlympiadsPage() {
           </div>
         )}
       </div>
+      <Nav variant="tabs" activeKey={tab} className="mb-3" onSelect={(k) => k !== tab && go(k)}>
+        <Nav.Item><Nav.Link eventKey="active">Идэвхтэй{count('active')}</Nav.Link></Nav.Item>
+        <Nav.Item><Nav.Link eventKey="past">Дууссан{count('past')}</Nav.Link></Nav.Item>
+      </Nav>
+      {loading && <div className="py-5 text-center"><Spinner animation="border" /></div>}
       {error && <Alert variant="danger">{error}</Alert>}
-      {!error && items.length === 0 && <Alert variant="info">Одоогоор зарлагдсан олимпиад байхгүй.</Alert>}
-      {items.map((o) => (
+      {!loading && !error && items.length === 0 && (
+        <Alert variant="info">{tab === 'active' ? 'Одоогоор зарлагдсан олимпиад байхгүй.' : 'Дууссан олимпиад байхгүй.'}</Alert>
+      )}
+      {!loading && items.map((o) => (
         <Card key={o.id} className="mb-3">
           <Card.Body>
             <div className="d-flex justify-content-between align-items-start flex-wrap gap-2">
@@ -51,7 +78,10 @@ function OlympiadsPage() {
                 </div>
               </div>
               <div className="text-end">
-                {(() => {  // Бүртгэл дуусахад / эхлэхэд үлдсэн хугацаа
+                {!o.is_published && <Badge bg="secondary" className="me-1">Нийтлэгдээгүй</Badge>}
+                {tab === 'past' ? (
+                  o.is_published && <Badge bg="secondary">Дууссан</Badge>
+                ) : (() => {  // Бүртгэл дуусахад / эхлэхэд үлдсэн хугацаа
                   const c = registrationCountdown(o.registration_start, o.registration_end);
                   return <Badge bg={c.variant}>{c.text}</Badge>;
                 })()}
@@ -75,7 +105,7 @@ function OlympiadsPage() {
               <div className="mt-2 small" style={{ whiteSpace: 'pre-wrap' }}>{o.description}</div>
             )}
             <div className="mt-3 d-flex gap-2">
-              <Button as={Link} to={`/olympiads/${o.slug}`} size="sm" variant="primary">Дэлгэрэнгүй / Бүртгүүлэх</Button>
+              <Button as={Link} to={`/olympiads/${o.slug}`} size="sm" variant="primary">{tab === 'past' ? 'Дэлгэрэнгүй' : 'Дэлгэрэнгүй / Бүртгүүлэх'}</Button>
               <Button as={Link} to={`/olympiads/${o.slug}/roster`} size="sm" variant="outline-secondary">Бүртгэлийн жагсаалт</Button>
               {user?.is_staff && (
                 <>
@@ -87,6 +117,15 @@ function OlympiadsPage() {
           </Card.Body>
         </Card>
       ))}
+      {!loading && pages > 1 && (
+        <Pagination className="justify-content-center mt-4">
+          <Pagination.Prev disabled={page <= 1} onClick={() => go(tab, page - 1)} />
+          {pageNums.map((p, i) => (p === '…'
+            ? <Pagination.Ellipsis key={`e${i}`} disabled />
+            : <Pagination.Item key={p} active={p === page} onClick={() => go(tab, p)}>{p}</Pagination.Item>))}
+          <Pagination.Next disabled={page >= pages} onClick={() => go(tab, page + 1)} />
+        </Pagination>
+      )}
     </Container>
   );
 }

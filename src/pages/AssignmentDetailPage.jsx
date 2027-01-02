@@ -1,5 +1,7 @@
 // AssignmentDetailPage — даалгаврын дэлгэрэнгүй (багш: submissions, сурагч: эхлэх/үр дүн)
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import Viewer from 'viewerjs';
+import 'viewerjs/dist/viewer.css';
 import { useParams, useOutletContext, useNavigate } from 'react-router-dom';
 import Card from 'react-bootstrap/Card';
 import Badge from 'react-bootstrap/Badge';
@@ -15,10 +17,11 @@ import {
 import AppBreadcrumb from '../components/common/AppBreadcrumb';
 import {
   getMySubmission, getSubmissions, getAssignmentProgress,
-  startAssignment, gradeSubmission,
+  startAssignment, gradeSubmission, sendSubmissionFeedback,
 } from '../services/clubAssignmentService';
 import apiClient from '../api/axiosConfig';
 import AssignmentAnswersImport from '../components/clubs/AssignmentAnswersImport';
+import LivePreview from '../components/LivePreview.jsx';
 
 const STATUS_LABELS = {
   not_started: { label: 'Эхлээгүй', bg: 'secondary' },
@@ -43,6 +46,51 @@ const AssignmentDetailPage = () => {
   const [gradeModal, setGradeModal] = useState(null); // submission object
   const [gradeForm, setGradeForm] = useState({ score: '', teacher_comment: '' });
   const [grading, setGrading] = useState(false);
+  const [gradeAnswers, setGradeAnswers] = useState(null); // null = ачаалж байна
+  const [gradeAnswersError, setGradeAnswersError] = useState('');
+  const answersRef = useRef(null);
+  const [aiChecks, setAiChecks] = useState({}); // answer_id → {loading, result, error}
+
+  const VERDICTS = {
+    correct: { label: 'Зөв', bg: 'success' },
+    partial: { label: 'Хэсэгчлэн зөв', bg: 'warning' },
+    incorrect: { label: 'Буруу', bg: 'danger' },
+    unclear: { label: 'Тодорхойгүй', bg: 'secondary' },
+  };
+
+  const runAiCheck = async (answer) => {
+    setAiChecks((m) => ({ ...m, [answer.id]: { loading: true } }));
+    try {
+      const r = await apiClient.post(`/api/club-assignments/${assignmentId}/ai_check_answer/`, {
+        submission_id: gradeModal.id,
+        answer_id: answer.id,
+      });
+      setAiChecks((m) => ({ ...m, [answer.id]: { result: r.data } }));
+    } catch (err) {
+      setAiChecks((m) => ({
+        ...m,
+        [answer.id]: { error: err.response?.data?.detail || 'AI шалгалт амжилтгүй боллоо' },
+      }));
+    }
+  };
+
+  // Хариултын зургуудыг постын зураг шиг viewerjs-ээр (томруулах/эргүүлэх) харуулна
+  useEffect(() => {
+    if (!answersRef.current || !gradeAnswers || !gradeAnswers.some((a) => a.image_url)) return undefined;
+    const count = gradeAnswers.filter((a) => a.image_url).length;
+    const viewer = new Viewer(answersRef.current, {
+      filter: (img) => img.classList.contains('answer-image'),
+      toolbar: {
+        zoomIn: 1, zoomOut: 1, oneToOne: 1, reset: 1,
+        prev: count > 1 ? 1 : 0, play: 0, next: count > 1 ? 1 : 0,
+        rotateLeft: 1, rotateRight: 1, flipHorizontal: 0, flipVertical: 0,
+      },
+      navbar: count > 1,
+      title: false,
+      zIndex: 2100,
+    });
+    return () => viewer.destroy();
+  }, [gradeAnswers]);
 
   useEffect(() => {
     const fetch = async () => {
@@ -111,6 +159,45 @@ const AssignmentDetailPage = () => {
       score: sub.score ?? '',
       teacher_comment: sub.teacher_comment || '',
     });
+    setGradeAnswers(null);
+    setGradeAnswersError('');
+    setAiChecks({});
+    apiClient
+      .get(`/api/club-assignments/${assignmentId}/submission_answers/`, {
+        params: { submission_id: sub.id },
+      })
+      .then((r) => setGradeAnswers(r.data?.answers || []))
+      .catch((err) => {
+        setGradeAnswers([]);
+        setGradeAnswersError(err.response?.data?.detail || 'Хариултыг ачаалж чадсангүй');
+      });
+  };
+
+  const refreshSubmissions = async () => {
+    const [subs, prog] = await Promise.all([
+      getSubmissions(assignmentId),
+      getAssignmentProgress(assignmentId),
+    ]);
+    setSubmissions(subs);
+    setProgress(prog);
+  };
+
+  const handleFeedback = async (reopen) => {
+    try {
+      setGrading(true);
+      await sendSubmissionFeedback(assignmentId, {
+        submission_id: gradeModal.id,
+        teacher_comment: gradeForm.teacher_comment,
+        reopen,
+      });
+      showToast?.(reopen ? 'Засуулахаар буцаалаа' : 'Тайлбар илгээгдлээ', 'success');
+      setGradeModal(null);
+      await refreshSubmissions();
+    } catch (err) {
+      showToast?.(err.response?.data?.detail || 'Алдаа гарлаа', 'danger');
+    } finally {
+      setGrading(false);
+    }
   };
 
   const handleGrade = async () => {
@@ -123,13 +210,7 @@ const AssignmentDetailPage = () => {
       });
       showToast?.('Амжилттай үнэлэгдлээ', 'success');
       setGradeModal(null);
-      // Refresh
-      const [subs, prog] = await Promise.all([
-        getSubmissions(assignmentId),
-        getAssignmentProgress(assignmentId),
-      ]);
-      setSubmissions(subs);
-      setProgress(prog);
+      await refreshSubmissions();
     } catch (err) {
       showToast?.(err.response?.data?.detail || 'Алдаа гарлаа', 'danger');
     } finally {
@@ -221,6 +302,11 @@ const AssignmentDetailPage = () => {
             {mySubmission?.status === 'in_progress' && (
               <>
                 <Badge bg="warning" className="mb-3">Явагдаж байна</Badge>
+                {mySubmission.teacher_comment && (
+                  <div className="text-start border rounded p-2 mb-3 small" style={{ whiteSpace: 'pre-wrap' }}>
+                    <strong>Багшийн тайлбар:</strong> {mySubmission.teacher_comment}
+                  </div>
+                )}
                 <br />
                 <Button variant="warning" onClick={handleContinue}>
                   <PlayCircle size={16} className="me-1" />Үргэлжлүүлэх
@@ -230,15 +316,30 @@ const AssignmentDetailPage = () => {
             {mySubmission?.status === 'submitted' && (
               <>
                 <Badge bg="info" className="mb-2">Илгээсэн</Badge>
+                {mySubmission.teacher_comment && (
+                  <div className="text-start border rounded p-2 mb-3 small" style={{ whiteSpace: 'pre-wrap' }}>
+                    <strong>Багшийн тайлбар:</strong> {mySubmission.teacher_comment}
+                  </div>
+                )}
                 <p className="text-muted small mb-3">
                   Таны хариулт илгээгдсэн. Багш шалгахыг хүлээж байна.
-                  {mySubmission.score != null && (
+                  {mySubmission.score != null && mySubmission.max_score > 0 && (
                     <> Автомат оноо: <strong>{mySubmission.score}</strong>/{mySubmission.max_score}</>
                   )}
                 </p>
                 <Button variant="outline-info" size="sm" onClick={handleViewResult}>
                   <CheckCircle size={14} className="me-1" />Хариултаа харах
                 </Button>
+                {mySubmission.can_edit && (
+                  <Button variant="outline-secondary" size="sm" className="ms-2" onClick={handleContinue}>
+                    Хариултаа засах
+                  </Button>
+                )}
+                {mySubmission.can_edit && (
+                  <p className="text-muted small mt-2 mb-0">
+                    Засаж дуусаад «Дуусгах» товчийг дахин дарж илгээнэ үү.
+                  </p>
+                )}
               </>
             )}
             {mySubmission?.status === 'graded' && (
@@ -250,9 +351,9 @@ const AssignmentDetailPage = () => {
                   {mySubmission.score}/{mySubmission.max_score}
                 </h3>
                 {mySubmission.teacher_comment && (
-                  <p className="text-muted small mb-3">
-                    Багшийн тайлбар: {mySubmission.teacher_comment}
-                  </p>
+                  <div className="text-start border rounded p-2 mb-3 small" style={{ whiteSpace: 'pre-wrap' }}>
+                    <strong>Багшийн тайлбар:</strong> {mySubmission.teacher_comment}
+                  </div>
                 )}
                 <Button variant="outline-success" size="sm" onClick={handleViewResult}>
                   <CheckCircle size={14} className="me-1" />Хариултаа харах
@@ -384,6 +485,16 @@ const AssignmentDetailPage = () => {
                             : '—'}
                         </td>
                         <td>
+                          {sub.status === 'in_progress' && (
+                            <Button
+                              variant="outline-secondary"
+                              size="sm"
+                              className="py-0 px-2"
+                              onClick={() => openGradeModal(sub)}
+                            >
+                              Харах
+                            </Button>
+                          )}
                           {(sub.status === 'submitted' || sub.status === 'graded') && (
                             <Button
                               variant={sub.status === 'graded' ? 'outline-success' : 'outline-primary'}
@@ -406,14 +517,96 @@ const AssignmentDetailPage = () => {
       )}
 
       {/* Grade Modal */}
-      <Modal show={!!gradeModal} onHide={() => setGradeModal(null)} centered>
+      <Modal show={!!gradeModal} onHide={() => setGradeModal(null)} centered size="lg" scrollable enforceFocus={false}>
         <Modal.Header closeButton>
           <Modal.Title className="fs-6">
-            Үнэлэх — {gradeModal?.student_name || gradeModal?.student_username}
+            {gradeModal?.status === 'in_progress' ? 'Дуусаагүй хариулт' : 'Үнэлэх'} — {gradeModal?.student_name || gradeModal?.student_username}
           </Modal.Title>
         </Modal.Header>
         <Modal.Body>
-          <Form.Group className="mb-3">
+          <div className="mb-3" ref={answersRef}>
+            <div className="small fw-medium mb-2">Сурагчийн хариулт</div>
+            {gradeAnswers === null ? (
+              <div className="text-center py-3"><Spinner animation="border" size="sm" /></div>
+            ) : gradeAnswersError ? (
+              <div className="text-danger small">{gradeAnswersError}</div>
+            ) : gradeAnswers.length === 0 ? (
+              <div className="text-muted small">Хариулт, хавсаргасан файл алга.</div>
+            ) : (
+              gradeAnswers.map((a, i) => {
+                const prev = gradeAnswers[i - 1];
+                const showProblem = !prev || prev.problem_id !== a.problem_id;
+                return (
+                  <div key={a.id} className={showProblem ? 'border rounded p-2 mb-2' : 'border rounded p-2 mb-2 ms-3'}>
+                    {showProblem && (
+                      <div className="mb-2 pb-2 border-bottom small">
+                        <div className="fw-medium text-muted mb-1">
+                          {a.problem_title || `Бодлого ${a.problem_order ?? ''}`}
+                        </div>
+                        {a.problem_statement && <LivePreview content={a.problem_statement} />}
+                        {a.problem_answer && (
+                          <div className="mt-1 text-success">Жишиг хариулт: <LivePreview content={a.problem_answer} /></div>
+                        )}
+                        <div className="fw-medium mt-2">Сурагчийн хариулт:</div>
+                      </div>
+                    )}
+                    {(a.value || a.label) ? (
+                      <div className="small" style={{ whiteSpace: 'pre-wrap' }}>
+                        {a.label && <Badge bg="secondary" className="me-1">{a.label}</Badge>}
+                        {a.value}
+                      </div>
+                    ) : (
+                      <div className="text-muted small">(текст хариулт алга)</div>
+                    )}
+                    {a.image_url && (
+                      <div className="mt-2">
+                        <img src={a.image_url} alt="Хариултын зураг" title="Томруулах / эргүүлэх"
+                          className="answer-image img-fluid rounded border"
+                          style={{ maxHeight: 480, cursor: 'zoom-in' }} />
+                      </div>
+                    )}
+                    {(() => {
+                      const chk = aiChecks[a.id];
+                      const v = chk?.result && (VERDICTS[chk.result.verdict] || VERDICTS.unclear);
+                      return (
+                        <div className="mt-2">
+                          <Button variant="outline-secondary" size="sm" className="py-0 px-2"
+                            disabled={chk?.loading} onClick={() => runAiCheck(a)}>
+                            {chk?.loading ? (
+                              <><Spinner animation="border" size="sm" className="me-1" />AI шалгаж байна… (~30с)</>
+                            ) : chk?.result ? 'AI-аар дахин шалгах' : '🤖 AI тусламж: зөв эсэхийг шалгах'}
+                          </Button>
+                          {chk?.error && <div className="text-danger small mt-1">{chk.error}</div>}
+                          {chk?.result && (
+                            <div className="mt-2 p-2 rounded small" style={{ background: '#f6f7f9' }}>
+                              <div className="mb-1">
+                                <Badge bg={v.bg} className="me-2">{v.label}</Badge>
+                                {chk.result.final_answer_correct === true && <span className="text-success">Эцсийн хариу зөв</span>}
+                                {chk.result.final_answer_correct === false && <span className="text-danger">Эцсийн хариу буруу</span>}
+                              </div>
+                              {chk.result.summary && <LivePreview content={chk.result.summary} />}
+                              {chk.result.issues?.length > 0 && (
+                                <ul className="mb-1 mt-1 ps-3">
+                                  {chk.result.issues.map((it, k) => (
+                                    <li key={k}><LivePreview content={it} /></li>
+                                  ))}
+                                </ul>
+                              )}
+                              <div className="text-muted" style={{ fontSize: '0.7rem' }}>
+                                AI-ийн санал — алдаатай байж болно, эцсийн шийдвэрийг багш гаргана.
+                                {!chk.result.used_image && ' (Зураг уншигдаагүй, зөвхөн текстээр шалгасан.)'}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
+                  </div>
+                );
+              })
+            )}
+          </div>
+          {gradeModal?.status !== 'in_progress' && <Form.Group className="mb-3">
             <Form.Label className="small fw-medium">Оноо</Form.Label>
             <Form.Control
               type="number"
@@ -423,12 +616,12 @@ const AssignmentDetailPage = () => {
               placeholder={`Дээд: ${assignment?.max_score || 100}`}
               min={0}
             />
-          </Form.Group>
+          </Form.Group>}
           <Form.Group className="mb-3">
             <Form.Label className="small fw-medium">Тайлбар</Form.Label>
             <Form.Control
               as="textarea"
-              rows={2}
+              rows={4}
               size="sm"
               value={gradeForm.teacher_comment}
               onChange={e => setGradeForm(f => ({ ...f, teacher_comment: e.target.value }))}
@@ -440,9 +633,29 @@ const AssignmentDetailPage = () => {
           <Button variant="secondary" size="sm" onClick={() => setGradeModal(null)}>
             Болих
           </Button>
-          <Button variant="primary" size="sm" onClick={handleGrade} disabled={grading}>
-            {grading ? <Spinner animation="border" size="sm" /> : 'Үнэлэх'}
+          <Button
+            variant="outline-primary"
+            size="sm"
+            onClick={() => handleFeedback(false)}
+            disabled={grading || !gradeForm.teacher_comment.trim()}
+          >
+            Зөвхөн тайлбар илгээх
           </Button>
+          {gradeModal?.status !== 'in_progress' && (
+            <>
+              <Button
+                variant="outline-warning"
+                size="sm"
+                onClick={() => handleFeedback(true)}
+                disabled={grading || !gradeForm.teacher_comment.trim() || !gradeModal?.answer_sheet}
+              >
+                Засуулахаар буцаах
+              </Button>
+              <Button variant="primary" size="sm" onClick={handleGrade} disabled={grading}>
+                {grading ? <Spinner animation="border" size="sm" /> : 'Үнэлэх'}
+              </Button>
+            </>
+          )}
         </Modal.Footer>
       </Modal>
     </div>

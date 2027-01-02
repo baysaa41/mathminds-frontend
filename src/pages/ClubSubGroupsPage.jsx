@@ -19,6 +19,8 @@ import { AddMembersModal } from '../components/clubSubGroups/AddMembersModal.jsx
 import { AutoObjectivesModal } from '../components/clubSubGroups/AutoObjectivesModal.jsx';
 import { AutoGroupModal } from '../components/clubSubGroups/AutoGroupModal.jsx';
 import { MembersTabContent } from '../components/clubSubGroups/MembersTabContent.jsx';
+import authService from '../services/authService';
+import { openViewAs } from '../utils/openViewAs';
 import { CurriculumTabContent } from '../components/clubSubGroups/CurriculumTabContent.jsx';
 
 // ── Үндсэн хуудас ───────────────────────────────────────────────
@@ -229,6 +231,19 @@ const ClubSubGroupsPage = () => {
     } catch { showToast?.('Алдаа гарлаа', 'danger'); }
   };
 
+  // «Сурагчаар харах»: зөвхөн унших token аваад шинэ tab-д сурагчийн нүдээр нээнэ
+  const [viewAsLoading, setViewAsLoading] = useState(null);
+  const handleViewAs = async (username) => {
+    setViewAsLoading(username);
+    try {
+      await openViewAs(clubData.id, username);
+    } catch (err) {
+      showToast?.(err.response?.data?.detail || 'Сурагчаар харах боломжгүй байна', 'danger');
+    } finally {
+      setViewAsLoading(null);
+    }
+  };
+
   const handleRemoveMember = async (userId) => {
     if (!selected) return;
     setRemovingId(userId);
@@ -400,9 +415,13 @@ const ClubSubGroupsPage = () => {
                   <MembersTabContent
                     selected={selected}
                     isTeacherOrAdmin={isTeacherOrAdmin}
+                    // Радарын тайлан нь сайтын багш эсвэл staff-д л нээлттэй (ClubMembersPage-тэй ижил)
+                    canSeeRadar={!!(authService.getUser()?.is_staff || authService.getUser()?.site_role === 'TEACHER')}
                     removingId={removingId}
                     onRemoveMember={handleRemoveMember}
                     onViewReport={(username) => navigate(`/clubs/${clubData.id}/report/${username}`)}
+                    onViewAs={handleViewAs}
+                    viewAsLoading={viewAsLoading}
                   />
                 )}
 

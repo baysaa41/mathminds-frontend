@@ -1,7 +1,7 @@
 // frontend/src/pages/ProfilePage.jsx
 
 import { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import apiService from '../services/apiService';
 import apiClient from '../api/axiosConfig.js';
@@ -325,6 +325,27 @@ function ProfilePage() {
                 <span className="small fw-semibold">{formatDate(profile.date_joined)}</span>
               </Col>
             </Row>
+
+            {/* Клубууд — API зөвхөн өөрт нь, админд, клубийн багшид буцаана */}
+            {Array.isArray(profile.clubs) && (
+              <div className="mt-3 pt-3 border-top">
+                <div className="text-muted small mb-1">Клуб:</div>
+                {profile.clubs.length === 0 ? (
+                  <span className="small">Клубт элсээгүй байна.</span>
+                ) : (
+                  <ul className="list-unstyled mb-0">
+                    {profile.clubs.map((club) => (
+                      <li key={club.id} className="small py-1">
+                        <Link to={`/clubs/${club.id}`} className="fw-semibold me-2">{club.name}</Link>
+                        {club.subgroups.map((name) => (
+                          <Badge key={name} bg="light" text="dark" className="border me-1">{name}</Badge>
+                        ))}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
           </Card.Body>
         </Card>
 

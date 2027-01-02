@@ -8,7 +8,8 @@ import ResultsTable from './ResultsTable';
 import { SheetPost, SheetViewer } from './SheetPosts';
 import {
   apiErrorText, createDefenseRequest, createSheetMoveRequest, DEFENSE_STATUS, fmtDate, fmtScore, getMeDefenseRequests,
-  getMeMaterials, getMeResults, getMeScores, timeUntil, withdrawDefenseRequest, withdrawSheetMoveRequest,
+  getMeMaterials, getMeResults, getMeScores, requestHallDefense, timeUntil, withdrawDefenseRequest, withdrawHallDefense,
+  withdrawSheetMoveRequest,
 } from '../../services/olympiadService';
 
 const Loading = () => <div className="py-4 text-center"><Spinner animation="border" size="sm" /></div>;
@@ -19,6 +20,41 @@ const NotPublished = () => (
     <div className="small">Дүн нийтлэгдсэний дараа энд харагдана.</div>
   </Alert>
 );
+
+// Дүнгийн 3 үе шат: засалт → бодлого хамгаалалт (зөвхөн өөрийн оноо) → дүн нийтлэсэн (бүтэн жагсаалт)
+const PHASES = [
+  { key: 'GRADING', title: 'Засалт', hint: 'Бодолтыг засаж байна. Оноо хараахан харагдахгүй.' },
+  { key: 'DEFENSE', title: 'Бодлого хамгаалалт', hint: 'Та зөвхөн өөрийн оноог харж, санал зөрвөл хамгаалах хүсэлт гаргана.' },
+  { key: 'FINAL', title: 'Дүн нийтлэсэн', hint: 'Эцсийн дүн, байр, бүтэн жагсаалт харагдана.' },
+];
+
+export function ResultsPhaseSteps({ olympiad }) {
+  const phase = olympiad?.results_phase;
+  if (!phase || new Date(olympiad.exam_start) > new Date()) return null;  // шалгалт болоогүй бол харуулахгүй
+  const cur = PHASES.findIndex((p) => p.key === phase);
+  return (
+    <Card body className="mb-3">
+      <div className="d-flex flex-wrap gap-2 align-items-center">
+        {PHASES.map((p, i) => (
+          <React.Fragment key={p.key}>
+            {i > 0 && <span className="text-muted">→</span>}
+            <Badge bg={i === cur ? 'primary' : i < cur ? 'success' : 'light'} text={i > cur ? 'dark' : undefined}
+                   className={`fw-normal px-2 py-1 ${i > cur ? 'border' : ''}`}>
+              {i < cur ? '✓ ' : ''}{i + 1}. {p.title}
+            </Badge>
+          </React.Fragment>
+        ))}
+      </div>
+      <div className="small text-muted mt-2">
+        {PHASES[cur].hint}
+        {phase === 'DEFENSE' && olympiad.defense_open && olympiad.defense_deadline
+          && ` Хүсэлт ${fmtDate(olympiad.defense_deadline)} хүртэл.`}
+        {phase === 'DEFENSE' && !olympiad.defense_open
+          && ' Онлайн хамгаалах хүсэлт хүлээн авах хугацаа дууссан. Эцсийн дүн нийтлэгдэхийг хүлээнэ үү.'}
+      </div>
+    </Card>
+  );
+}
 
 // Tab нээгдэх үед л ачаална (active=false үед хүсэлт явуулахгүй)
 function useTabData(active, fetcher) {
@@ -51,9 +87,13 @@ export function MyScoresTab({ registrationId, active, onDefend }) {
         <Col xs={6} md={3}>
           <Card body className="text-center">
             <div className="small text-muted">Ангилал доторх байр</div>
-            <div className="fs-3 fw-semibold">
-              {data.rank ?? '–'}{data.rank_of ? <span className="fs-6 text-muted"> / {data.rank_of}</span> : null}
-            </div>
+            {data.ranking_published === false ? (
+              <div className="small text-muted mt-2">Бодлого хамгаалалт дууссаны дараа</div>
+            ) : (
+              <div className="fs-3 fw-semibold">
+                {data.rank ?? '–'}{data.rank_of ? <span className="fs-6 text-muted"> / {data.rank_of}</span> : null}
+              </div>
+            )}
           </Card>
         </Col>
       </Row>
@@ -89,7 +129,18 @@ export function MyResultsTab({ registrationId, active }) {
   const { data, error } = useTabData(active, fetcher);
   if (error) return <Alert variant="danger">{error}</Alert>;
   if (!data) return <Loading />;
-  if (!data.published) return <NotPublished />;
+  if (!data.published) {
+    if (data.scores_published) {
+      return (
+        <Alert variant="light" className="border">
+          <div className="fw-semibold mb-1">Бодлого хамгаалалт явагдаж байна</div>
+          <div className="small">Дүнгийн бүтэн жагсаалт бодлого хамгаалалт дууссаны дараа нийтлэгдэнэ. Одоогоор «Миний оноо» хэсэгт
+            зөвхөн өөрийн оноогоо харна.</div>
+        </Alert>
+      );
+    }
+    return <NotPublished />;
+  }
   return <ResultsTable categories={data.categories} problemCount={data.problem_count} highlightId={data.registration_id} />;
 }
 
@@ -215,10 +266,76 @@ export function MyMaterialsTab({ registrationId, active, readOnly = false }) {
   );
 }
 
+// Танхимын хамгаалалтын хүсэлт: онлайн хүсэлт шийдэгдсэн, хүссэн оноогоо аваагүй бодлогоор
+function HallDefenseBox({ req, open, onChanged }) {
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({ teacher: req.hall_teacher || '', note: req.hall_note || '' });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const requested = Boolean(req.hall_requested_at);
+  if (!requested && !(open && req.hall_eligible)) return null;
+
+  const run = async (fn) => {
+    setBusy(true); setErr(null);
+    try { await fn(); setEditing(false); await onChanged(); }
+    catch (e) { setErr(apiErrorText(e.response?.data, 'Алдаа гарлаа')); }
+    finally { setBusy(false); }
+  };
+  const submit = (e) => { e.preventDefault(); run(() => requestHallDefense(req.id, form)); };
+
+  if (requested && !editing) {
+    return (
+      <Alert variant="info" className="mt-2 mb-0 py-2 small">
+        <div className="fw-semibold">Танхимаар хамгаалах хүсэлт гаргасан ({fmtDate(req.hall_requested_at)})</div>
+        <div>Хамгаалах: {req.hall_teacher}</div>
+        {req.hall_note && <div style={{ whiteSpace: 'pre-wrap' }}>{req.hall_note}</div>}
+        {err && <div className="text-danger">{err}</div>}
+        {open && (
+          <div className="d-flex gap-2 mt-1">
+            <Button size="sm" variant="outline-primary" disabled={busy} onClick={() => setEditing(true)}>Засах</Button>
+            <Button size="sm" variant="outline-secondary" disabled={busy}
+                    onClick={() => run(() => withdrawHallDefense(req.id))}>Цуцлах</Button>
+          </div>
+        )}
+      </Alert>
+    );
+  }
+  if (!editing) {
+    return (
+      <Button size="sm" variant="outline-primary" className="mt-2" onClick={() => setEditing(true)}>
+        Танхимаар хамгаалах хүсэлт гаргах
+      </Button>
+    );
+  }
+  return (
+    <Form onSubmit={submit} className="mt-2 p-2 border rounded bg-light">
+      <Form.Group className="mb-2">
+        <Form.Label className="small mb-1">Хамгаалах багшийн овог нэр, сургууль</Form.Label>
+        <Form.Control size="sm" required maxLength={150} value={form.teacher} placeholder="Жишээ нь: Бат Дорж, 1-р сургууль"
+                      onChange={(e) => setForm({ ...form, teacher: e.target.value })} />
+        <Form.Text className="small">
+          Сурагчийг зөвхөн түүний харьяа сургуулийн багш төлөөлнө, сургалтын төвийн багш оролцох боломжгүй. Багш
+          бодолттой бүрэн танилцаж, хамгаалах үндэслэлээ засагч нарт тайлбарлах чадвартай байх ёстой.
+        </Form.Text>
+      </Form.Group>
+      <Form.Group className="mb-2">
+        <Form.Label className="small mb-1">Нэмэлт тайлбар (заавал биш)</Form.Label>
+        <Form.Control as="textarea" rows={2} size="sm" value={form.note}
+                      onChange={(e) => setForm({ ...form, note: e.target.value })} />
+      </Form.Group>
+      {err && <Alert variant="danger" className="py-1 small">{err}</Alert>}
+      <div className="d-flex gap-2">
+        <Button size="sm" type="submit" disabled={busy}>{busy ? <Spinner size="sm" animation="border" /> : 'Илгээх'}</Button>
+        <Button size="sm" variant="link" disabled={busy} onClick={() => setEditing(false)}>Болих</Button>
+      </div>
+    </Form>
+  );
+}
+
 export function MyDefenseTab({ registrationId, active, problemCount, initialProblem }) {
   const fetcher = useCallback(() => getMeDefenseRequests(registrationId), [registrationId]);
   const { data, error, reload } = useTabData(active, fetcher);
-  const [form, setForm] = useState({ problem_no: '', reason: '', images: [] });
+  const [form, setForm] = useState({ problem_no: '', reason: '', requested_score: '', images: [] });
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState(null);
 
@@ -238,7 +355,7 @@ export function MyDefenseTab({ registrationId, active, problemCount, initialProb
     setFormError(null);
     try {
       await createDefenseRequest(registrationId, { ...form, problem_no: Number(form.problem_no) });
-      setForm({ problem_no: '', reason: '', images: [] });
+      setForm({ problem_no: '', reason: '', requested_score: '', images: [] });
       e.target.reset();
       await reload();
     } catch (err) {
@@ -285,6 +402,12 @@ export function MyDefenseTab({ registrationId, active, problemCount, initialProb
                 <Form.Control as="textarea" rows={4} required value={form.reason}
                               onChange={(e) => setForm({ ...form, reason: e.target.value })} />
               </Form.Group>
+              <Form.Group className="mb-2">
+                <Form.Label className="small">Хүсэх оноо — энэ бодлогод нийт хэдэн оноо авах ёстой гэж үзэж байна вэ?</Form.Label>
+                <Form.Control inputMode="decimal" required style={{ maxWidth: 120 }} value={form.requested_score}
+                              onChange={(e) => setForm({ ...form, requested_score: e.target.value })} />
+                <Form.Text className="small">Хүсэлтээр энэ оноондоо хүрээгүй тохиолдолд танхимын хамгаалалтад хүсэлт гаргаж болно.</Form.Text>
+              </Form.Group>
               <Form.Group className="mb-3">
                 <Form.Label className="small">Зураг (заавал биш, {data.max_attachments} хүртэл)</Form.Label>
                 <Form.Control type="file" accept="image/*" multiple
@@ -298,6 +421,21 @@ export function MyDefenseTab({ registrationId, active, problemCount, initialProb
       ) : (
         <Alert variant="light" className="border small">
           Бодолт хамгаалах хугацаа {data.defense_deadline ? `${fmtDate(data.defense_deadline)}-нд дууссан` : 'дууссан'}.
+        </Alert>
+      )}
+
+      {(data.hall_requests_open || data.hall_defense_at) && (
+        <Alert variant="light" className="border small">
+          <div className="fw-semibold">Танхимын бодолт хамгаалалт</div>
+          {data.hall_defense_at
+            ? <div>{fmtDate(data.hall_defense_at)}{data.hall_defense_venue ? `, ${data.hall_defense_venue}` : ''}</div>
+            : <div>Цаг, байрыг дараа мэдэгдэнэ.</div>}
+          {data.hall_requests_open ? (
+            <div>
+              Онлайн хүсэлтээрээ хүссэн оноогоо аваагүй бол тухайн бодлогын хүсэлтийн доороос танхимаар хамгаалах
+              хүсэлт гаргана. Хүсэлт {fmtDate(data.hall_request_deadline)} хүртэл авна.
+            </div>
+          ) : data.hall_request_deadline && <div>Танхимын хүсэлт авах хугацаа дууссан.</div>}
         </Alert>
       )}
 
@@ -316,6 +454,7 @@ export function MyDefenseTab({ registrationId, active, problemCount, initialProb
               <div className="small">
                 Оноо: {fmtScore(r.score_before)}
                 {r.status === 'ACCEPTED' && <> → <strong>{fmtScore(r.score_after)}</strong></>}
+                {r.requested_score != null && <div className="text-muted">Хүссэн: {fmtScore(r.requested_score)}</div>}
               </div>
             </div>
             <div className="mt-2 small" style={{ whiteSpace: 'pre-wrap' }}>{r.reason}</div>
@@ -337,6 +476,7 @@ export function MyDefenseTab({ registrationId, active, problemCount, initialProb
             {r.status === 'SUBMITTED' && (
               <Button size="sm" variant="outline-secondary" className="mt-2" onClick={() => withdraw(r.id)}>Цуцлах</Button>
             )}
+            <HallDefenseBox req={r} open={data.hall_requests_open} onChanged={reload} />
           </Card.Body>
         </Card>
       ))}

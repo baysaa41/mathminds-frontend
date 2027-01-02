@@ -37,9 +37,8 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
 // ─── Моделүүд ────────────────────────────────────────────────────────────────
 const MODELS = [
   { value: 'deepseek-v4-flash', label: 'DeepSeek V4 Flash', color: '#4d6bfe' },
+  { value: 'deepseek-v4-pro',   label: 'DeepSeek V4 Pro',   color: '#4d6bfe' },
   { value: 'deepseek-reasoner', label: 'DeepSeek Reasoner', color: '#4d6bfe' },
-  { value: 'gemini-flash-latest', label: 'Gemini Flash', color: '#4285f4' },
-  { value: 'gemini-pro-latest',   label: 'Gemini Pro',   color: '#4285f4' },
   { value: 'gpt-4o',            label: 'GPT-4o',            color: '#10a37f' },
 ];
 
@@ -69,7 +68,7 @@ function renderMarkdown(text) {
   t = t.replace(/\$[^$\n]+?\$/g,       save);
   t = t.replace(/\\\([\s\S]*?\\\)/g,   save);
   t = t.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-  t = t.replace(/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/g, '<em>$1</em>');
+  t = t.replace(/(^|[^*])\*([^*\n]+?)\*(?!\*)/g, '$1<em>$2</em>'); // lookbehind-гүй (iOS < 16.4)
   t = t.replace(/^### (.+)$/gm, '<h6 class="fw-bold mt-3 mb-1">$1</h6>');
   t = t.replace(/^## (.+)$/gm,  '<h5 class="fw-bold mt-3 mb-1">$1</h5>');
   t = t.replace(/^# (.+)$/gm,   '<h4 class="fw-bold mt-3 mb-2">$1</h4>');
@@ -214,7 +213,7 @@ export default function SolverPage() {
   const [problem,     setProblem]     = useState('');
   const [messages,    setMessages]    = useState([]);
   const [input,       setInput]       = useState('');
-  const [model,       setModel]       = useState('gemini-flash-latest');
+  const [model,       setModel]       = useState('deepseek-v4-flash');
   const [loading,     setLoading]     = useState(false);
   const [error,       setError]       = useState('');
   const [showProblem, setShowProblem] = useState(true);

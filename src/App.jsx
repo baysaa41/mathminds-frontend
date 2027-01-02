@@ -45,8 +45,6 @@ const ProblemDetailPage = lazy(() => import('./pages/ProblemDetailPage.jsx'));
 const ProblemEditPage = lazy(() => import('./pages/ProblemEditPage.jsx'));
 const ProblemsBrowsePage = lazy(() => import('./pages/ProblemsBrowsePage.jsx'));
 const SolutionEditPage = lazy(() => import('./pages/SolutionEditPage.jsx'));
-const SolutionDrawPage = lazy(() => import('./pages/SolutionDrawPage.jsx'));
-const DrawPage = lazy(() => import('./pages/DrawPage.jsx'));
 
 // Formulas
 const FormulasBrowsePage = lazy(() => import('./pages/FormulasBrowsePage.jsx'));
@@ -89,6 +87,8 @@ const RegisterPage = lazy(() => import('./pages/RegisterPage.jsx'));
 const PasswordResetRequestPage = lazy(() => import('./pages/PasswordResetRequestPage.jsx'));
 const PasswordResetConfirmPage = lazy(() => import('./pages/PasswordResetConfirmPage.jsx'));
 const CallbackPage = lazy(() => import('./pages/CallbackPage'));
+const BoardSsoPage = lazy(() => import('./pages/BoardSsoPage.jsx'));
+const BoardLogoutPage = lazy(() => import('./pages/BoardLogoutPage.jsx'));
 const HomePage = lazy(() => import('./pages/HomePage'));
 
 // Info Pages
@@ -141,6 +141,7 @@ const CartPage = lazy(() => import('./pages/CartPage.jsx'));
 const OlympiadsPage = lazy(() => import('./pages/OlympiadsPage.jsx'));
 const ClassroomPostersPage = lazy(() => import('./pages/ClassroomPostersPage.jsx'));
 const OlympiadDetailPage = lazy(() => import('./pages/OlympiadDetailPage.jsx'));
+const ContestLoginPage = lazy(() => import('./pages/ContestLoginPage.jsx'));
 const OlympiadRosterPage = lazy(() => import('./pages/OlympiadRosterPage.jsx'));
 const OlympiadSheetGuidePage = lazy(() => import('./pages/OlympiadSheetGuidePage.jsx'));
 const OlympiadsAdminListPage = lazy(() => import('./pages/OlympiadsAdminListPage.jsx'));
@@ -151,7 +152,11 @@ const OlympiadProblemCoordinationPage = lazy(() => import('./pages/OlympiadProbl
 const MyStudentsPage = lazy(() => import('./pages/MyStudentsPage.jsx'));
 const StudentDetailPage = lazy(() => import('./pages/StudentDetailPage.jsx'));
 const ClaimPage = lazy(() => import('./pages/ClaimPage.jsx'));
+const ClassLoginPage = lazy(() => import('./pages/ClassLoginPage.jsx'));
+const ClassLoginEnterPage = lazy(() => import('./pages/ClassLoginEnterPage.jsx'));
 const MyOlympiadsPage = lazy(() => import('./pages/MyOlympiadsPage.jsx'));
+const MyPracticePage = lazy(() => import('./pages/MyPracticePage.jsx'));
+const PracticeLeaderboardPage = lazy(() => import('./pages/PracticeLeaderboardPage.jsx'));
 const MyOlympiadRegistrationPage = lazy(() => import('./pages/MyOlympiadRegistrationPage.jsx'));
 const CheckoutPage = lazy(() => import('./pages/CheckoutPage.jsx'));
 const MyPurchasesPage = lazy(() => import('./pages/MyPurchasesPage.jsx'));
@@ -169,8 +174,14 @@ function App() {
         {/* Нууц үг баталгаажуулах/шинэчлэх зам. uidb64 болон token-г URL-аас авна */}
         <Route path="/reset-password/:uidb64/:token" element={<PasswordResetConfirmPage />} />
         <Route path="/callback" element={<CallbackPage />} />
+        {/* Board апп (board.mathminds.club) руу MathMinds нэвтрэлт дамжуулах */}
+        <Route path="/board-sso" element={<BoardSsoPage />} />
+        <Route path="/board-logout" element={<BoardLogoutPage />} />
         {/* Олимпиадын имэйлийн link: /r#<token> */}
         <Route path="/r" element={<ClaimPage />} />
+        {/* Ангийн QR-аар нэвтрэх: нэрсийн жагсаалт, имэйлээр ирсэн линк */}
+        <Route path="/k/enter" element={<ClassLoginEnterPage />} />
+        <Route path="/k/:code" element={<ClassLoginPage />} />
 
         {/* Шинэ хэрэглэгчийн 3 алхамт танилцуулга */}
         <Route
@@ -203,7 +214,9 @@ function App() {
           <Route path="/olympiads" element={<OlympiadsPage />} />
           <Route path="/olympiads/sheet-guide" element={<OlympiadSheetGuidePage />} />
           <Route path="/olympiads/:slug" element={<OlympiadDetailPage />} />
+          <Route path="/contest-login" element={<ContestLoginPage />} />
           <Route path="/olympiads/:slug/roster" element={<OlympiadRosterPage />} />
+          <Route path="/olympiads/:slug/practice/leaderboard" element={<PracticeLeaderboardPage />} />
           <Route path="/posters" element={<ClassroomPostersPage />} />
         </Route>
 
@@ -229,6 +242,7 @@ function App() {
           <Route path="my-students" element={<MyStudentsPage />} />
           <Route path="my-students/:id" element={<StudentDetailPage />} />
           <Route path="my-olympiads" element={<MyOlympiadsPage />} />
+          <Route path="practice/:slug" element={<MyPracticePage />} />
           <Route path="my-olympiads/:id" element={<MyOlympiadRegistrationPage />} />
           <Route path="admin/olympiads" element={<AdminRoute><OlympiadsAdminListPage /></AdminRoute>} />
           <Route path="admin/olympiads/new" element={<AdminRoute><OlympiadFormPage /></AdminRoute>} />
@@ -349,26 +363,6 @@ function App() {
           element={
             <ProtectedRoute>
               <AISolverPage />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Бодолт зурах - Fullscreen Excalidraw */}
-        <Route
-          path="/problem/:uuid/draw"
-          element={
-            <ProtectedRoute>
-              <SolutionDrawPage />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Ерөнхий зурах хуудас — аль ч хуудаснаас дуудагдах боломжтой */}
-        <Route
-          path="/draw"
-          element={
-            <ProtectedRoute>
-              <DrawPage />
             </ProtectedRoute>
           }
         />

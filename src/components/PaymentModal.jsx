@@ -121,7 +121,10 @@ function PaymentModal({ show, onClose, paymentData, localInvoiceId, amount, titl
   }
 
   // 2. qpay_data-г задлах
-  const { qr_image } = paymentData.qpay_data;
+  const { qr_image, urls, qPay_shortUrl } = paymentData.qpay_data;
+  // Утсан дээр QR-ыг тухайн утсаараа уншуулах боломжгүй — банкны апп руу шилжих холбоос харуулна
+  const isTouch = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+  const bankLinks = Array.isArray(urls) ? urls.filter(u => u && u.link) : [];
 
   // (!!!) АЛДААГ ЗАСВАРЛАСАН ХЭСЭГ 2
   // 3. qr_image ирсэн эсэхийг шалгах
@@ -162,11 +165,33 @@ function PaymentModal({ show, onClose, paymentData, localInvoiceId, amount, titl
                 Төлөх дүн: {Number(amount).toLocaleString()}₮
               </p>
             )}
-            <p>Доорх QR кодыг уншуулна уу:</p>
-
-            <img src={qrImageSrc} alt="QPay QR Code" className="qr-image" />
-
-            <div className="status-waiting">Төлбөрийг хүлээж байна...</div>
+            {isTouch && bankLinks.length > 0 ? (
+              <>
+                <p>Банкныхаа аппыг сонгож төлнө үү:</p>
+                <div className="status-waiting">Төлбөрийг хүлээж байна...</div>
+                <div className="bank-links">
+                  {bankLinks.map((u) => (
+                    <a key={u.name + u.link} href={u.link} className="bank-link">
+                      {u.logo && <img src={u.logo} alt="" />}
+                      <span>{u.description || u.name}</span>
+                    </a>
+                  ))}
+                </div>
+                <p style={{ marginTop: 15 }}>Эсвэл өөр утаснаас QR кодыг уншуулна уу:</p>
+                <img src={qrImageSrc} alt="QPay QR Code" className="qr-image" />
+              </>
+            ) : (
+              <>
+                <p>Доорх QR кодыг уншуулна уу:</p>
+                <img src={qrImageSrc} alt="QPay QR Code" className="qr-image" />
+                {qPay_shortUrl && (
+                  <p className="small">
+                    Утаснаас: <a href={qPay_shortUrl} target="_blank" rel="noreferrer">QPay холбоос</a>
+                  </p>
+                )}
+                <div className="status-waiting">Төлбөрийг хүлээж байна...</div>
+              </>
+            )}
           </>
         )}
 

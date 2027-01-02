@@ -99,6 +99,9 @@ export const REG_STATUS = {
 };
 
 export const getOlympiads = async () => (await apiClient.get(`${BASE}/`)).data;
+// Олимпиадын хуудасны таб: tab = 'active' | 'past' → {results, page, num_pages, count, counts: {active, past}}
+export const getOlympiadsTab = async (tab, page = 1) =>
+  (await apiClient.get(`${BASE}/`, { params: { tab, page } })).data;
 // skipCache: my_registration/төлбөрийн төлөв үйлдлийн дараа шууд шинэчлэгдэх ёстой
 export const getOlympiad = async (slug) => (await apiClient.get(`${BASE}/${slug}/`, { skipCache: true })).data;
 export const getRoster = async (slug) => (await apiClient.get(`${BASE}/${slug}/roster/`)).data;
@@ -131,6 +134,9 @@ export const claimRegistrationAccess = async (token) =>
   (await apiClient.post(`${BASE}/access/claim/`, { token })).data;
 export const getMeRegistrations = async () =>
   (await apiClient.get(`${BASE}/me/registrations/`, { skipCache: true })).data;
+// Ижил имэйлтэй өөр account-д байгаа бүртгэлүүд: {accounts: [{login, students}]}
+export const getMeRegistrationsElsewhere = async () =>
+  (await apiClient.get(`${BASE}/me/registrations/elsewhere/`, { skipCache: true })).data;
 export const getMeRegistration = async (id) =>
   (await apiClient.get(`${BASE}/me/registrations/${id}/`, { skipCache: true })).data;
 // Бүртгэлийн хугацаанд зөвхөн анги, ангилалыг засна: {grade, olympiad_category}
@@ -225,6 +231,26 @@ export const downloadSheetsPdf = async (slug, job) => {
   URL.revokeObjectURL(url);
 };
 
+// Кодын дэвтэр (xlsx): оролцогч бүрийн код, хяналтын хэсгийн 6 нүд
+export const downloadCodebook = async (slug) => {
+  const res = await apiClient.get(`${BASE}/${slug}/admin/codebook.xlsx`, { responseType: 'blob', skipCache: true });
+  const url = URL.createObjectURL(res.data);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${slug}-kodyn-devter.xlsx`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+};
+
+// Хяналтын хэсгээс оролцогч: {cells: [[мөр, багана], ...]} эсвэл {code: 976} ->
+// {code, participant_no, cells, missing, extra, registrations}
+export const lookupControlCode = async (slug, { cells, code }) =>
+  (await apiClient.get(`${BASE}/${slug}/admin/code-lookup/`, {
+    params: code != null ? { code } : { cells: cells.map(([r, c]) => `${r}-${c}`).join(',') }, skipCache: true,
+  })).data;
+
 export const uploadSheetImages = async (slug, files, onProgress) => {
   const form = new FormData();
   files.forEach((f) => form.append('files', f));
@@ -293,7 +319,7 @@ export const fmtScore = (v) => (v === null || v === undefined ? '–' : String(v
 export const DEFENSE_STATUS = {
   SUBMITTED: ['primary', 'Илгээсэн'],
   IN_REVIEW: ['info', 'Хянагдаж буй'],
-  ACCEPTED: ['success', 'Хүлээн авсан'],
+  ACCEPTED: ['success', 'Оноо өөрчлөгдсөн'],
   REJECTED: ['danger', 'Татгалзсан'],
   WITHDRAWN: ['secondary', 'Цуцалсан'],
 };
@@ -312,6 +338,10 @@ export const createDefenseRequest = async (id, payload) =>
   (await apiClient.post(`${BASE}/me/registrations/${id}/defense-requests/`, toForm(payload), multipart)).data;
 export const withdrawDefenseRequest = async (requestId) =>
   (await apiClient.delete(`${BASE}/me/defense-requests/${requestId}/`)).data;
+export const requestHallDefense = async (requestId, payload) =>
+  (await apiClient.post(`${BASE}/me/defense-requests/${requestId}/hall/`, payload)).data;
+export const withdrawHallDefense = async (requestId) =>
+  (await apiClient.delete(`${BASE}/me/defense-requests/${requestId}/hall/`)).data;
 
 // Ноорог хуудсыг бодлого руу шилжүүлэх хүсэлт (оролцогч) + админы шийдвэр
 export const createSheetMoveRequest = async (registrationId, { image, problem_no, note }) =>
@@ -339,6 +369,14 @@ export const importScoresCsv = async (slug, file, dryRun) =>
 export const publishResults = async (slug, publish, defenseWindowHours) =>
   (await apiClient.post(`${BASE}/${slug}/admin/publish-results/`,
     { publish, defense_window_hours: defenseWindowHours })).data;
+// Бодолт хамгаалах эцсийн хугацааг огноогоор (ISO) тавих; null — «нийтэлснээс хойш N цаг» горимд буцна
+export const setDefenseDeadline = async (slug, deadline) =>
+  (await apiClient.post(`${BASE}/${slug}/admin/defense-deadline/`, { deadline })).data;
+export const setHallDefense = async (slug, payload) =>
+  (await apiClient.post(`${BASE}/${slug}/admin/hall-defense/`, payload)).data;
+// Бүтэн жагсаалт: {manual?: bool, release?: bool} — гараар нээх горим, нээх/хаах
+export const setRankingRelease = async (slug, body) =>
+  (await apiClient.post(`${BASE}/${slug}/admin/ranking/`, body)).data;
 // Нэг бодлогын дээд оноо (тавьсан онооноос бага болгохгүй)
 export const setMaxScore = async (slug, maxScore) =>
   (await apiClient.post(`${BASE}/${slug}/admin/max-score/`, { max_score: maxScore })).data;
@@ -374,6 +412,8 @@ export const getGradingDefenses = async (slug, status = 'open') =>
   (await apiClient.get(`${BASE}/${slug}/grading/defense-requests/`, { params: { status }, skipCache: true })).data;
 export const decideGradingDefense = async (slug, id, payload) =>
   (await apiClient.post(`${BASE}/${slug}/grading/defense-requests/${id}/decide/`, payload)).data;
+export const getGradingDefenseStats = async (slug) =>
+  (await apiClient.get(`${BASE}/${slug}/grading/defense-stats/`, { skipCache: true })).data;
 
 // Засалтын схем (marking scheme) — координаторт; сурагчид дүнтэй хамт нийтлэгдэнэ
 export const getGradingMaterials = async (slug) =>

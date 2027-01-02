@@ -14,6 +14,7 @@ import { generateWeeklyArticle, getWeeklyTopics, addProgram, removeProgram, setW
 import { getPrograms } from '../services/curriculumService';
 import apiClient from '../api/axiosConfig';
 import { resolveResourceHref } from '../utils/resourceLink';
+import WeekDraftsPanel from '../components/WeekDraftsPanel';
 
 const RESOURCE_TYPE_LABELS = {
   article: 'Өгүүлэл',
@@ -307,6 +308,11 @@ const ClubCurriculumPage = () => {
             )}
           </Card.Body>
         </Card>
+      )}
+
+      {/* Ирэх долоо хоногийн танилцуулга постын ноорог (багшид) */}
+      {isTeacherOrAdmin && programsInfo.length > 0 && clubData?.id && (
+        <WeekDraftsPanel clubId={clubData.id} showToast={showToast} />
       )}
 
       {/* Хөтөлбөрүүдийн мэдээлэл (гишүүдэд) */}

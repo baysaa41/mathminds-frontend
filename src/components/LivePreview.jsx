@@ -445,16 +445,17 @@ function applyLatexFilters(text) {
 
   // @mention → profile link
   // HTML tag дотор байгаа @-г орхино
+  // (!) lookbehind `(?<!…)` бүү ашигла — iOS < 16.4 Safari-д SyntaxError өгч постыг бүхэлд нь унагадаг
   html = html.replace(
-    /(?<![="'a-zA-Z0-9_/@])@([a-zA-Z0-9_]+)/g,
-    '<a href="/profile/$1" class="mention-link text-primary text-decoration-none fw-semibold">@$1</a>'
+    /(^|[^="'a-zA-Z0-9_/@])@([a-zA-Z0-9_]+)/g,
+    '$1<a href="/profile/$2" class="mention-link text-primary text-decoration-none fw-semibold">@$2</a>'
   );
 
   // URLs → clickable links
   // href=, src= гэх мэт HTML attribute дотор аль хэдийн байгаа URL-г орхино
   html = html.replace(
-    /(?<![="'>])(https?:\/\/[^\s<>"']+)/g,
-    (match, url) => {
+    /(^|[^="'>])(https?:\/\/[^\s<>"']+)/g,
+    (match, prefix, url) => {
       let cleanUrl = url;
       // Strip trailing punctuation unlikely to be part of a URL
       cleanUrl = cleanUrl.replace(/[.,;:!?]+$/, '');
@@ -472,7 +473,7 @@ function applyLatexFilters(text) {
         cleanUrl = cleanUrl.slice(0, -1);
       }
       const suffix = url.slice(cleanUrl.length);
-      return `<a href="${cleanUrl}" target="_blank" rel="noopener noreferrer">${cleanUrl}</a>${suffix}`;
+      return `${prefix}<a href="${cleanUrl}" target="_blank" rel="noopener noreferrer">${cleanUrl}</a>${suffix}`;
     }
   );
 

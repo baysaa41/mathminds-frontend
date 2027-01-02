@@ -282,3 +282,22 @@ export const formatErrorMessage = (error) => {
 
   return 'Алдаа гарлаа. Дахин оролдоно уу.';
 };
+
+/**
+ * Долоо хоногийн танилцуулах постын ноорог (багшид)
+ * GET /api/clubs/:id/week_drafts/ · PATCH .../week_drafts/:draftId/ · POST .../week_drafts/prepare/
+ */
+export const getWeekDrafts = async (clubId) => {
+  const response = await apiClient.get(`/api/clubs/${clubId}/week_drafts/`);
+  return response.data;
+};
+
+export const updateWeekDraft = async (clubId, draftId, data) => {
+  const response = await apiClient.patch(`/api/clubs/${clubId}/week_drafts/${draftId}/`, data);
+  return response.data;
+};
+
+export const prepareWeekDraft = async (clubId, weekNum) => {
+  const response = await apiClient.post(`/api/clubs/${clubId}/week_drafts/prepare/`, { week_num: weekNum });
+  return response.data;
+};

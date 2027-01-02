@@ -9,7 +9,7 @@ import Badge from 'react-bootstrap/Badge';
 import Spinner from 'react-bootstrap/Spinner';
 import { Video, Play, Clock, ChevronUp, ChevronDown, Edit2, Trash2, Plus } from 'lucide-react';
 import VideoFormModal from './VideoFormModal';
-import { deleteVideoItem, moveVideoUp, moveVideoDown } from '../services/clubContentService';
+import { deleteVideoItem, moveVideoUp, moveVideoDown, recordVideoClick } from '../services/clubContentService';
 
 const ClubVideosWidget = ({ club, onUpdate, isTeacherOrAdmin }) => {
   const [showFormModal, setShowFormModal] = useState(false);
@@ -129,6 +129,7 @@ const ClubVideosWidget = ({ club, onUpdate, isTeacherOrAdmin }) => {
                           href={video.video_url}
                           target="_blank"
                           rel="noopener noreferrer"
+                          onClick={() => recordVideoClick(video.id)}
                           className="text-decoration-none"
                         >
                           <Play size={14} className="text-primary me-1" />

@@ -12,6 +12,8 @@
 // Түлхүүр нь хэрэглэгчийн id-г агуулна — нэг browser дээр хэрэглэгч
 // солигдоход өмнөх хэрэглэгчийн өгөгдөл хэзээ ч үйлчлэгдэхгүй.
 
+import { getUser as getStoredUser, isViewAs } from './tokenStore.js';
+
 const PREFIX = 'apicache:v1:';
 const SCHEMA = 1;
 
@@ -121,11 +123,8 @@ function canonicalParams(params) {
 function currentUserId() {
   if (userId != null) return userId;
   try {
-    const raw = localStorage.getItem('user');
-    if (raw) {
-      const u = JSON.parse(raw);
-      userId = u?.id ?? u?.username ?? null;
-    }
+    const u = getStoredUser();
+    if (u) userId = u?.id ?? u?.username ?? null;
   } catch {
     /* эвдэрсэн JSON — id тодорхойгүй */
   }
@@ -323,7 +322,8 @@ function serialize() {
 }
 
 export function persistNow() {
-  if (persistBroken || typeof localStorage === 'undefined') return;
+  // «Сурагчаар харах» tab: сурагчийн өгөгдлийг багшийн browser-т хадгалахгүй
+  if (persistBroken || typeof localStorage === 'undefined' || isViewAs()) return;
   const uid = currentUserId();
   if (uid == null || !mem.size) return;
   try {
@@ -351,7 +351,7 @@ function ensureHydrated() {
   hydratedFor = uid;
   mem.clear();
 
-  if (uid == null || typeof localStorage === 'undefined') return;
+  if (uid == null || typeof localStorage === 'undefined' || isViewAs()) return;
   try {
     const raw = localStorage.getItem(PREFIX + uid);
     if (!raw) return;
@@ -397,7 +397,7 @@ export function clearAll() {
     clearTimeout(writeTimer);
     writeTimer = null;
   }
-  if (typeof localStorage !== 'undefined') {
+  if (typeof localStorage !== 'undefined' && !isViewAs()) {
     try {
       const doomed = [];
       for (let i = 0; i < localStorage.length; i += 1) {

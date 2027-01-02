@@ -9,7 +9,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
+  /* Bootstrap-ын sticky-top (1020), navbar (1030), modal (1055)-аас дээгүүр байх ёстой —
+     эс бөгөөс утсан дээр төлбөрийн хуудасны sticky карт QR-ыг далдална */
+  z-index: 1070;
 }
 
 .modal-content {
